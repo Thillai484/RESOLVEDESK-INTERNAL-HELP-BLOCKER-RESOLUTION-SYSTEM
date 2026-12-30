@@ -58,7 +58,9 @@ public class Profile {
     @UpdateTimestamp @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    @OneToMany(mappedBy = "profile", fetch = FetchType.LAZY)
+    // EAGER: departmentNames is serialized by Jackson after the service
+    // transaction — lazy loading here caused LazyInitializationException.
+    @OneToMany(mappedBy = "profile", fetch = FetchType.EAGER)
     private java.util.List<UserDepartment> userDepartments = new java.util.ArrayList<>();
 
     public Profile() {}

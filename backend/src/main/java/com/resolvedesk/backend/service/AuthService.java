@@ -12,6 +12,7 @@ import com.resolvedesk.backend.model.entity.Profile;
 import com.resolvedesk.backend.model.enums.InvitationStatus;
 import com.resolvedesk.backend.model.enums.Role;
 import com.resolvedesk.backend.repository.CompanyRepository;
+import com.resolvedesk.backend.repository.DepartmentRepository;
 import com.resolvedesk.backend.repository.InvitationRepository;
 import com.resolvedesk.backend.repository.ProfileRepository;
 import com.google.firebase.auth.FirebaseAuth;
@@ -37,13 +38,16 @@ public class AuthService {
     private final ProfileRepository profileRepository;
     private final InvitationRepository invitationRepository;
     private final CompanyRepository companyRepository;
+    private final DepartmentRepository departmentRepository;
 
     public AuthService(ProfileRepository profileRepository,
                        InvitationRepository invitationRepository,
-                       CompanyRepository companyRepository) {
+                       CompanyRepository companyRepository,
+                       DepartmentRepository departmentRepository) {
         this.profileRepository = profileRepository;
         this.invitationRepository = invitationRepository;
         this.companyRepository = companyRepository;
+        this.departmentRepository = departmentRepository;
     }
 
     @Transactional
@@ -192,7 +196,8 @@ public class AuthService {
 
         String companyName = dto.companyName().trim();
         Company company = companyRepository.findByNameIgnoreCase(companyName).orElse(null);
-        if (company == null) {
+        boolean isNewCompany = company == null;
+        if (isNewCompany) {
             company = Company.builder().name(companyName).isActive(true).build();
             try {
                 companyRepository.saveAndFlush(company);
@@ -228,8 +233,28 @@ public class AuthService {
             throw new BadRequestException(
                     "Registration conflict — this company may already have an administrator. Please try again.");
         }
+        if (isNewCompany) {
+            seedDefaultDepartments(company);
+        }
         log.info("Company '{}' registered with admin {}", company.getName(), email);
         return toAuthResponse(admin);
+    }
+
+    /** Starter departments so new companies aren't empty. */
+    private void seedDefaultDepartments(Company company) {
+        String[][] depts = {
+            {"IT Support",       "Technical support and infrastructure"},
+            {"Human Resources",  "People operations and administration"},
+            {"Finance",          "Accounting, payroll and budgeting"},
+            {"Operations",       "Day-to-day business operations"},
+            {"Sales",            "Sales and business development"},
+            {"Customer Success", "Customer support and retention"},
+        };
+        for (String[] d : depts) {
+            departmentRepository.save(
+                com.resolvedesk.backend.model.entity.Department.builder()
+                    .company(company).name(d[0]).description(d[1]).isActive(true).build());
+        }
     }
 
     /** Validates token, status and expiry; flips expired invites to EXPIRED. */
