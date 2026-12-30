@@ -1,0 +1,93 @@
+import axios from 'axios'
+import { auth } from './firebase'
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  headers: { 'Content-Type': 'application/json' },
+})
+
+// Attach Firebase ID token to every request
+api.interceptors.request.use(async (config) => {
+  const user = auth.currentUser
+  if (user) {
+    const token = await user.getIdToken()
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+// Global error handler
+api.interceptors.response.use(
+  res => res,
+  err => {
+    if (err.response?.status === 401) {
+      window.location.href = '/login'
+    }
+    return Promise.reject(err)
+  }
+)
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+export const authApi = {
+  verify:   (idToken) => api.post('/auth/verify', { idToken }),
+  register: (idToken, invitationToken) => api.post('/auth/register', { idToken, invitationToken }),
+  me:       () => api.get('/auth/me'),
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+export const dashboardApi = {
+  getStats: () => api.get('/dashboard/stats'),
+}
+
+// ── Requests ─────────────────────────────────────────────────────────────────
+export const requestsApi = {
+  create:        (data)             => api.post('/requests', data),
+  list:          (params)           => api.get('/requests', { params }),
+  getById:       (id)               => api.get(`/requests/${id}`),
+  updateStatus:  (id, data)         => api.patch(`/requests/${id}/status`, data),
+  assign:        (id, data)         => api.patch(`/requests/${id}/assign`, data),
+  addComment:    (id, data)         => api.post(`/requests/${id}/comments`, data),
+  getComments:   (id)               => api.get(`/requests/${id}/comments`),
+  getTimeline:   (id)               => api.get(`/requests/${id}/timeline`),
+}
+
+// ── Blockers ──────────────────────────────────────────────────────────────────
+export const blockersApi = {
+  create:         (data)   => api.post('/blockers', data),
+  list:           (params) => api.get('/blockers', { params }),
+  getById:        (id)     => api.get(`/blockers/${id}`),
+  updateStatus:   (id, status) => api.patch(`/blockers/${id}/status`, { status }),
+  impactAnalysis: ()       => api.get('/blockers/impact-analysis'),
+}
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+export const notificationsApi = {
+  list:           (params) => api.get('/notifications', { params }),
+  unreadCount:    ()       => api.get('/notifications/unread-count'),
+  markAllRead:    ()       => api.post('/notifications/mark-all-read'),
+  markRead:       (id)     => api.post(`/notifications/${id}/read`),
+  registerToken:  (data)   => api.post('/notifications/register-token', data),
+}
+
+// ── Admin ─────────────────────────────────────────────────────────────────────
+export const adminApi = {
+  invitations: {
+    list:   (params) => api.get('/admin/invitations', { params }),
+    invite: (data)   => api.post('/admin/invitations', data),
+    revoke: (id)     => api.delete(`/admin/invitations/${id}`),
+  },
+  employees: {
+    list:         (params) => api.get('/admin/employees', { params }),
+    update:       (id, data) => api.patch(`/admin/employees/${id}`, data),
+    toggleActive: (id)       => api.patch(`/admin/employees/${id}/toggle-active`),
+  },
+  departments: {
+    list:       ()       => api.get('/admin/departments'),
+    create:     (data)   => api.post('/admin/departments', data),
+    update:     (id, d)  => api.put(`/admin/departments/${id}`, d),
+    deactivate: (id)     => api.delete(`/admin/departments/${id}`),
+  },
+  auditLogs: (params) => api.get('/admin/audit-logs', { params }),
+}
+
+export default api

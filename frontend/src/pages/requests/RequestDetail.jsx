@@ -1,0 +1,250 @@
+import { useEffect, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { requestsApi, adminApi } from '../../services/api'
+import { useAuth } from '../../context/AuthContext'
+import { useToast } from '../../hooks/useToast'
+import ToastContainer from '../../components/common/Toast'
+import StatusBadge from '../../components/common/StatusBadge'
+import PriorityBadge from '../../components/common/PriorityBadge'
+import { formatDateTime, timeAgo } from '../../utils/formatters'
+import { ChevronLeft, Send, Lock, User, Clock, ArrowRight } from 'lucide-react'
+
+const VALID_NEXT = {
+  NEW: ['ASSIGNED','CANCELLED'],
+  ASSIGNED: ['IN_PROGRESS','CANCELLED'],
+  IN_PROGRESS: ['WAITING_FOR_EMPLOYEE','RESOLVED'],
+  WAITING_FOR_EMPLOYEE: ['IN_PROGRESS','RESOLVED'],
+  RESOLVED: ['CLOSED','REOPENED'],
+  REOPENED: ['ASSIGNED','IN_PROGRESS'],
+  CLOSED: ['REOPENED'],
+  CANCELLED: [],
+}
+
+export default function RequestDetail() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { profile, isAgent, isAdmin, isManager } = useAuth()
+  const { toasts, success, error: showError } = useToast()
+
+  const [request,  setRequest]  = useState(null)
+  const [comments, setComments] = useState([])
+  const [timeline, setTimeline] = useState([])
+  const [agents,   setAgents]   = useState([])
+  const [loading,  setLoading]  = useState(true)
+  const [comment,  setComment]  = useState('')
+  const [isInternal, setIsInternal] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [tab,       setTab]      = useState('comments')
+
+  const load = async () => {
+    try {
+      const [rRes, cRes, tRes] = await Promise.all([
+        requestsApi.getById(id),
+        requestsApi.getComments(id),
+        requestsApi.getTimeline(id),
+      ])
+      setRequest(rRes.data)
+      setComments(cRes.data)
+      setTimeline(tRes.data)
+    } catch { navigate('/requests') }
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => {
+    load()
+    if (isAgent || isAdmin || isManager) {
+      adminApi.employees.list({ size: 100 })
+        .then(r => setAgents(r.data.content?.filter(e => e.role === 'SUPPORT_AGENT') || []))
+        .catch(() => {})
+    }
+  }, [id])
+
+  const handleComment = async (e) => {
+    e.preventDefault()
+    if (!comment.trim()) return
+    setSubmitting(true)
+    try {
+      await requestsApi.addComment(id, { content: comment, isInternal, parentCommentId: null })
+      setComment(''); setIsInternal(false)
+      await load()
+      success('Comment added')
+    } catch (err) {
+      showError(err.response?.data?.message || 'Failed to add comment')
+    } finally { setSubmitting(false) }
+  }
+
+  const handleStatusChange = async (e) => {
+    const status = e.target.value
+    if (!status) return
+    try {
+      await requestsApi.updateStatus(id, { status, comment: `Status changed to ${status}` })
+      await load()
+      success('Status updated')
+    } catch (err) {
+      showError(err.response?.data?.message || 'Invalid transition')
+    }
+  }
+
+  const handleAssign = async (e) => {
+    const agentId = e.target.value
+    if (!agentId) return
+    try {
+      await requestsApi.assign(id, { agentId, notes: '' })
+      await load()
+      success('Request assigned')
+    } catch (err) {
+      showError(err.response?.data?.message || 'Assignment failed')
+    }
+  }
+
+  if (loading) return <div style={{ display:'flex', justifyContent:'center', padding:'3rem' }}><div className="spinner" style={{ width:32, height:32 }}/></div>
+  if (!request) return null
+
+  const nextStatuses = VALID_NEXT[request.status] || []
+  const canChangeStatus = isAgent || isAdmin || isManager
+
+  return (
+    <div className="page-container">
+      <ToastContainer toasts={toasts}/>
+      <button className="btn btn-ghost" onClick={() => navigate('/requests')} style={{ marginBottom:'1rem', paddingLeft:0 }}>
+        <ChevronLeft size={16}/> Back
+      </button>
+
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 300px', gap:'1.25rem', alignItems:'start' }}>
+        {/* Main */}
+        <div style={{ display:'flex', flexDirection:'column', gap:'1.25rem' }}>
+          <div className="card">
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:'.75rem', marginBottom:'1rem' }}>
+              <span style={{ fontFamily:'monospace', color:'var(--color-primary)', fontWeight:600 }}>{request.requestNumber}</span>
+              <div style={{ display:'flex', gap:'.5rem' }}>
+                <PriorityBadge priority={request.priority}/>
+                <StatusBadge status={request.status}/>
+              </div>
+            </div>
+            <h2 style={{ fontWeight:700, fontSize:'1.15rem', marginBottom:'.75rem' }}>{request.title}</h2>
+            {request.description && (
+              <p style={{ color:'var(--color-text-muted)', lineHeight:1.65, fontSize:'.9rem', whiteSpace:'pre-wrap' }}>{request.description}</p>
+            )}
+          </div>
+
+          {/* Tabs */}
+          <div className="card" style={{ padding:0, overflow:'hidden' }}>
+            <div style={{ display:'flex', borderBottom:'1px solid var(--color-border)' }}>
+              {['comments','timeline'].map(t => (
+                <button key={t} onClick={() => setTab(t)}
+                  style={{ padding:'.75rem 1.25rem', background:'none', border:'none', fontWeight:tab===t?600:400,
+                    color:tab===t?'var(--color-primary)':'var(--color-text-muted)',
+                    borderBottom:tab===t?'2px solid var(--color-primary)':'2px solid transparent',
+                    cursor:'pointer', fontSize:'.875rem', textTransform:'capitalize' }}>
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ padding:'1.25rem' }}>
+              {tab === 'comments' && (
+                <>
+                  {comments.length === 0 && <p style={{ color:'var(--color-text-muted)', textAlign:'center', padding:'1rem 0' }}>No comments yet</p>}
+                  {comments.map(c => (
+                    <div key={c.id} style={{ marginBottom:'1rem', padding:'1rem', background:'var(--color-surface-2)', borderRadius:'var(--radius-sm)', border: c.isInternal ? '1px solid var(--color-warning)' : 'none' }}>
+                      <div style={{ display:'flex', alignItems:'center', gap:'.5rem', marginBottom:'.5rem' }}>
+                        <div style={{ width:28, height:28, borderRadius:'50%', background:'var(--color-primary)', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'.8rem', fontWeight:700 }}>
+                          {c.author?.fullName?.[0] || 'U'}
+                        </div>
+                        <span style={{ fontWeight:600, fontSize:'.875rem' }}>{c.author?.fullName}</span>
+                        {c.isInternal && <span style={{ background:'#FEF3C7', color:'#92400E', padding:'1px 7px', borderRadius:999, fontSize:'.7rem', fontWeight:600 }}>Internal Note</span>}
+                        <span style={{ color:'var(--color-text-light)', fontSize:'.78rem', marginLeft:'auto' }}>{timeAgo(c.createdAt)}</span>
+                      </div>
+                      <p style={{ fontSize:'.875rem', lineHeight:1.6, whiteSpace:'pre-wrap' }}>{c.content}</p>
+                    </div>
+                  ))}
+
+                  <form onSubmit={handleComment} style={{ marginTop:'1rem' }}>
+                    <textarea className="form-input form-textarea" value={comment} onChange={e => setComment(e.target.value)} placeholder="Write a comment…" rows={3} style={{ marginBottom:'.65rem' }}/>
+                    <div style={{ display:'flex', alignItems:'center', gap:'.75rem' }}>
+                      {(isAgent || isAdmin || isManager) && (
+                        <label style={{ display:'flex', alignItems:'center', gap:'.35rem', fontSize:'.85rem', cursor:'pointer' }}>
+                          <input type="checkbox" checked={isInternal} onChange={e => setIsInternal(e.target.checked)}/>
+                          <Lock size={13}/> Internal note
+                        </label>
+                      )}
+                      <button className="btn btn-primary" type="submit" disabled={submitting || !comment.trim()} style={{ marginLeft:'auto' }}>
+                        <Send size={14}/>
+                        {submitting ? 'Posting…' : 'Post'}
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+
+              {tab === 'timeline' && (
+                <div style={{ display:'flex', flexDirection:'column', gap:'.75rem' }}>
+                  {timeline.length === 0 && <p style={{ color:'var(--color-text-muted)', textAlign:'center' }}>No activity yet</p>}
+                  {timeline.map(h => (
+                    <div key={h.id} style={{ display:'flex', gap:.75+'rem', alignItems:'flex-start' }}>
+                      <div style={{ width:8, height:8, borderRadius:'50%', background:'var(--color-primary)', marginTop:6, flexShrink:0 }}/>
+                      <div>
+                        <span style={{ fontWeight:500, fontSize:'.875rem' }}>{h.description}</span>
+                        {h.oldValue && h.newValue && (
+                          <span style={{ fontSize:'.8rem', color:'var(--color-text-muted)', marginLeft:'.5rem' }}>
+                            {h.oldValue} <ArrowRight size={10}/> {h.newValue}
+                          </span>
+                        )}
+                        <div style={{ fontSize:'.75rem', color:'var(--color-text-light)', marginTop:'.2rem' }}>
+                          {h.changedBy?.fullName} · {timeAgo(h.createdAt)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar */}
+        <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
+          {/* Status change */}
+          {canChangeStatus && nextStatuses.length > 0 && (
+            <div className="card">
+              <p className="form-label" style={{ marginBottom:'.5rem' }}>Change Status</p>
+              <select className="form-input form-select" defaultValue="" onChange={handleStatusChange}>
+                <option value="">Select new status</option>
+                {nextStatuses.map(s => <option key={s} value={s}>{s.replace(/_/g,' ')}</option>)}
+              </select>
+            </div>
+          )}
+
+          {/* Assign */}
+          {(isAdmin || isManager) && (
+            <div className="card">
+              <p className="form-label" style={{ marginBottom:'.5rem' }}>Assign To</p>
+              <select className="form-input form-select" value={request.assignedTo?.id || ''} onChange={handleAssign}>
+                <option value="">Unassigned</option>
+                {agents.map(a => <option key={a.id} value={a.id}>{a.fullName}</option>)}
+              </select>
+            </div>
+          )}
+
+          {/* Details */}
+          <div className="card">
+            <p style={{ fontWeight:600, marginBottom:'.85rem', fontSize:'.9rem' }}>Details</p>
+            {[
+              { label:'Created by', value: request.createdBy?.fullName },
+              { label:'Department', value: request.department?.name },
+              { label:'Category',   value: request.category?.name || '—' },
+              { label:'Due Date',   value: formatDateTime(request.dueDate) },
+              { label:'Created',    value: formatDateTime(request.createdAt) },
+              { label:'Updated',    value: formatDateTime(request.updatedAt) },
+            ].map(({ label, value }) => (
+              <div key={label} style={{ display:'flex', justifyContent:'space-between', fontSize:'.82rem', marginBottom:'.5rem' }}>
+                <span style={{ color:'var(--color-text-muted)' }}>{label}</span>
+                <span style={{ fontWeight:500, textAlign:'right', maxWidth:160 }}>{value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
