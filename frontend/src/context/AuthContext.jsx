@@ -154,6 +154,7 @@ export function AuthProvider({ children }) {
       isManager:  profile?.role === 'MANAGER',
       isAgent:    profile?.role === 'SUPPORT_AGENT',
       isEmployee: profile?.role === 'EMPLOYEE',
+      companyName: profile?.companyName,
     }}>
       {children}
     </AuthContext.Provider>
