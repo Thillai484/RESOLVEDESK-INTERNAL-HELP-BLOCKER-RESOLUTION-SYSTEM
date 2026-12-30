@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Ticket, AlertTriangle, Bell, Users,
   Building2, BarChart3, Settings, Shield, ChevronLeft,
-  ChevronRight, FileText,
+  ChevronRight, FileText, Clock,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import styles from './Sidebar.module.css'
@@ -36,6 +36,7 @@ const NAV_ITEMS = {
     { to: '/admin/invitations', icon: FileText,    label: 'Invitations'  },
     { to: '/analytics',     icon: BarChart3,       label: 'Analytics'    },
     { to: '/admin/audit',   icon: Shield,          label: 'Audit Logs'   },
+    { to: '/admin/sla',     icon: Clock,           label: 'SLA Policies' },
     { to: '/notifications', icon: Bell,            label: 'Notifications'},
   ],
 }

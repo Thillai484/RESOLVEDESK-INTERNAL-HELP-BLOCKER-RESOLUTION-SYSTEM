@@ -8,6 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import PriorityBadge from '../../components/common/PriorityBadge'
 import { formatDateTime, timeAgo } from '../../utils/formatters'
 import { ChevronLeft, Send, Lock, User, Clock, ArrowRight } from 'lucide-react'
+import SlaIndicator from '../../components/common/SlaIndicator'
 
 const VALID_NEXT = {
   NEW: ['ASSIGNED','CANCELLED'],
@@ -225,6 +226,12 @@ export default function RequestDetail() {
               </select>
             </div>
           )}
+
+          {/* SLA */}
+          <div className="card">
+            <p style={{ fontWeight:600, marginBottom:'.85rem', fontSize:'.9rem' }}>SLA Status</p>
+            <SlaIndicator requestId={id}/>
+          </div>
 
           {/* Details */}
           <div className="card">

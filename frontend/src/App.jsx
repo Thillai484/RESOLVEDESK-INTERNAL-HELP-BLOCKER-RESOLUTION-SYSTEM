@@ -18,6 +18,7 @@ import EmployeesPage   from './pages/admin/EmployeesPage'
 import DepartmentsPage from './pages/admin/DepartmentsPage'
 import InvitationsPage from './pages/admin/InvitationsPage'
 import AuditLogsPage   from './pages/admin/AuditLogsPage'
+import SlaPoliciesPage from './pages/admin/SlaPoliciesPage'
 import NotFoundPage    from './pages/NotFoundPage'
 
 function ProtectedRoute({ children, roles }) {
@@ -55,6 +56,7 @@ function AppRoutes() {
         <Route path="/admin/departments" element={<ProtectedRoute roles={['ADMIN']}><DepartmentsPage/></ProtectedRoute>}/>
         <Route path="/admin/invitations" element={<ProtectedRoute roles={['ADMIN']}><InvitationsPage/></ProtectedRoute>}/>
         <Route path="/admin/audit"       element={<ProtectedRoute roles={['ADMIN']}><AuditLogsPage/></ProtectedRoute>}/>
+        <Route path="/admin/sla"         element={<ProtectedRoute roles={['ADMIN']}><SlaPoliciesPage/></ProtectedRoute>}/>
       </Route>
 
       <Route path="*" element={<NotFoundPage/>}/>
