@@ -24,13 +24,15 @@ target/
 .settings/
 .factorypath
 
-# ─── Firebase / Secrets ────────────────────────────────────────────────────────
+# ─── Backend / Secrets ───────────────────────────────────────────────────────
 **/firebase-adminsdk*.json
 **/service-account*.json
 **/google-services.json
 **/firebaseConfig.js
 secrets/
 credentials/
+**/application-local.properties
+**/.env
 
 # ─── IDE ───────────────────────────────────────────────────────────────────────
 .idea/

@@ -22,19 +22,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage()));
+                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage(), null));
     }
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), null));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), "Access denied"));
+                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), "Access denied", null));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -44,31 +44,33 @@ public class GlobalExceptionHandler {
             String field = ((FieldError) error).getField();
             errors.put(field, error.getDefaultMessage());
         });
-        ErrorResponse response = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed");
-        response.setValidationErrors(errors);
-        return ResponseEntity.badRequest().body(response);
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed", errors));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(500, "An unexpected error occurred"));
+                .body(new ErrorResponse(500, "An unexpected error occurred", null));
     }
 
-    public record ErrorResponse(int status, String message, LocalDateTime timestamp) {
-        private static Map<String, String> validationErrors;
+    public static class ErrorResponse {
+        private final int status;
+        private final String message;
+        private final LocalDateTime timestamp;
+        private final Map<String, String> validationErrors;
 
-        public ErrorResponse(int status, String message) {
-            this(status, message, LocalDateTime.now());
+        public ErrorResponse(int status, String message, Map<String, String> validationErrors) {
+            this.status = status;
+            this.message = message;
+            this.timestamp = LocalDateTime.now();
+            this.validationErrors = validationErrors;
         }
 
-        public void setValidationErrors(Map<String, String> errors) {
-            validationErrors = errors;
-        }
-
-        public Map<String, String> getValidationErrors() {
-            return validationErrors;
-        }
+        public int getStatus() { return status; }
+        public String getMessage() { return message; }
+        public LocalDateTime getTimestamp() { return timestamp; }
+        public Map<String, String> getValidationErrors() { return validationErrors; }
     }
 }

@@ -4,7 +4,6 @@ import com.resolvedesk.backend.model.enums.BlockerStatus;
 import com.resolvedesk.backend.model.enums.Priority;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
-import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -14,19 +13,16 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "blocker_impacts")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class BlockerImpact {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id", nullable = false)
     private Company company;
 
-    @NotBlank
-    @Column(nullable = false)
+    @NotBlank @Column(nullable = false)
     private String title;
 
     @Column(columnDefinition = "TEXT")
@@ -41,7 +37,6 @@ public class BlockerImpact {
     private Department affectedDepartment;
 
     @Column(name = "affected_employees_count")
-    @Builder.Default
     private Integer affectedEmployeesCount = 0;
 
     @Column(name = "affected_project")
@@ -61,13 +56,11 @@ public class BlockerImpact {
     private Profile responsibleOwner;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    @Builder.Default
+    @Column(nullable = false, columnDefinition = "priority_level")
     private Priority priority = Priority.MEDIUM;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    @Builder.Default
+    @Column(nullable = false, columnDefinition = "blocker_status")
     private BlockerStatus status = BlockerStatus.ACTIVE;
 
     @Column(name = "impact_description", columnDefinition = "TEXT")
@@ -80,11 +73,56 @@ public class BlockerImpact {
     @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
 
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
+    @CreationTimestamp @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at")
+    @UpdateTimestamp @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public BlockerImpact() {}
+
+    public UUID getId() { return id; }
+    public Company getCompany() { return company; }
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public Request getRelatedRequest() { return relatedRequest; }
+    public Department getAffectedDepartment() { return affectedDepartment; }
+    public Integer getAffectedEmployeesCount() { return affectedEmployeesCount; }
+    public String getAffectedProject() { return affectedProject; }
+    public String getAffectedProcess() { return affectedProcess; }
+    public LocalDate getStartDate() { return startDate; }
+    public Integer getDurationDays() { return durationDays; }
+    public Profile getResponsibleOwner() { return responsibleOwner; }
+    public Priority getPriority() { return priority; }
+    public BlockerStatus getStatus() { return status; }
+    public String getImpactDescription() { return impactDescription; }
+    public Profile getReportedBy() { return reportedBy; }
+    public LocalDateTime getResolvedAt() { return resolvedAt; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+
+    public void setId(UUID id) { this.id = id; }
+    public void setStatus(BlockerStatus status) { this.status = status; }
+    public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+
+    public static Builder builder() { return new Builder(); }
+    public static class Builder {
+        private final BlockerImpact b = new BlockerImpact();
+        public Builder company(Company v)                { b.company = v; return this; }
+        public Builder title(String v)                   { b.title = v; return this; }
+        public Builder description(String v)             { b.description = v; return this; }
+        public Builder relatedRequest(Request v)         { b.relatedRequest = v; return this; }
+        public Builder affectedDepartment(Department v)  { b.affectedDepartment = v; return this; }
+        public Builder affectedEmployeesCount(Integer v) { b.affectedEmployeesCount = v; return this; }
+        public Builder affectedProject(String v)         { b.affectedProject = v; return this; }
+        public Builder affectedProcess(String v)         { b.affectedProcess = v; return this; }
+        public Builder startDate(LocalDate v)            { b.startDate = v; return this; }
+        public Builder durationDays(Integer v)           { b.durationDays = v; return this; }
+        public Builder responsibleOwner(Profile v)       { b.responsibleOwner = v; return this; }
+        public Builder priority(Priority v)              { b.priority = v; return this; }
+        public Builder status(BlockerStatus v)           { b.status = v; return this; }
+        public Builder impactDescription(String v)       { b.impactDescription = v; return this; }
+        public Builder reportedBy(Profile v)             { b.reportedBy = v; return this; }
+        public BlockerImpact build() { return b; }
+    }
 }

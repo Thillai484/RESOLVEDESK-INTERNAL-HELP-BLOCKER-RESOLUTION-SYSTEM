@@ -1,7 +1,6 @@
 package com.resolvedesk.backend.model.entity;
 
 import jakarta.persistence.*;
-import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
@@ -9,11 +8,9 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "escalations")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Escalation {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -28,17 +25,40 @@ public class Escalation {
     @JoinColumn(name = "escalated_by")
     private Profile escalatedBy;
 
-    @Column
     private String reason;
 
     @Column(name = "is_resolved", nullable = false)
-    @Builder.Default
     private Boolean isResolved = false;
 
     @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
 
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
+    @CreationTimestamp @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    public Escalation() {}
+
+    public UUID getId() { return id; }
+    public Request getRequest() { return request; }
+    public Profile getEscalatedTo() { return escalatedTo; }
+    public Profile getEscalatedBy() { return escalatedBy; }
+    public String getReason() { return reason; }
+    public Boolean getIsResolved() { return isResolved; }
+    public LocalDateTime getResolvedAt() { return resolvedAt; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+
+    public void setId(UUID id) { this.id = id; }
+    public void setIsResolved(Boolean isResolved) { this.isResolved = isResolved; }
+    public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+
+    public static Builder builder() { return new Builder(); }
+    public static class Builder {
+        private final Escalation e = new Escalation();
+        public Builder request(Request v)      { e.request = v; return this; }
+        public Builder escalatedTo(Profile v)  { e.escalatedTo = v; return this; }
+        public Builder escalatedBy(Profile v)  { e.escalatedBy = v; return this; }
+        public Builder reason(String v)        { e.reason = v; return this; }
+        public Builder isResolved(Boolean v)   { e.isResolved = v; return this; }
+        public Escalation build() { return e; }
+    }
 }
