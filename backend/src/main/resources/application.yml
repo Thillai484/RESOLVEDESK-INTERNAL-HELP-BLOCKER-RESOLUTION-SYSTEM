@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: resolvedesk-backend
+
+  # ── Supabase PostgreSQL ───────────────────────────────────────────────────────
+  datasource:
+    url: ${SUPABASE_DB_URL}
+    username: ${SUPABASE_DB_USERNAME}
+    password: ${SUPABASE_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # ── JPA / Hibernate ──────────────────────────────────────────────────────────
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_schema: public
+    open-in-view: false
+
+  # ── File Upload ───────────────────────────────────────────────────────────────
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+# ── Firebase ─────────────────────────────────────────────────────────────────
+firebase:
+  service-account-path: ${FIREBASE_SERVICE_ACCOUNT_PATH}
+  project-id: ${FIREBASE_PROJECT_ID}
+
+# ── Smallest.ai ──────────────────────────────────────────────────────────────
+smallestai:
+  api-key: ${SMALLESTAI_API_KEY}
+  api-url: https://api.smallest.ai/v1
+
+# ── CORS ─────────────────────────────────────────────────────────────────────
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+logging:
+  level:
+    com.resolvedesk: DEBUG
+    org.springframework.security: INFO
+    org.hibernate.SQL: INFO

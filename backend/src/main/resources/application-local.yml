@@ -1,0 +1,13 @@
+# Local development overrides
+# Copy this pattern to your local environment variables or IDE run config
+# DO NOT commit real credentials
+
+spring:
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    com.resolvedesk: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
