@@ -18,7 +18,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/blockers")
-@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('EMPLOYEE','SUPPORT_AGENT','MANAGER')")
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','EMPLOYEE','SUPPORT_AGENT','MANAGER')")
 public class BlockerController {
 
     private final BlockerService blockerService;
@@ -28,6 +28,7 @@ public class BlockerController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('EMPLOYEE')")
     public ResponseEntity<BlockerImpact> create(@Valid @RequestBody CreateBlockerDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(blockerService.create(CurrentUser.get(), dto));
@@ -38,16 +39,16 @@ public class BlockerController {
             @RequestParam(defaultValue = "0")  int page,
             @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        return ResponseEntity.ok(blockerService.getAll(CurrentUser.get().getCompany(), pageable));
+        return ResponseEntity.ok(blockerService.getAllFor(CurrentUser.get(), pageable));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<BlockerImpact> getById(@PathVariable UUID id) {
-        return ResponseEntity.ok(blockerService.getByIdForCompany(id, CurrentUser.get().getCompany()));
+        return ResponseEntity.ok(blockerService.getByIdForCompany(id, CurrentUser.get().getCompany(), CurrentUser.get()));
     }
 
     @PatchMapping("/{id}/status")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('MANAGER','SUPPORT_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
                                                        @RequestBody Map<String, String> body) {
         BlockerStatus status = BlockerStatus.valueOf(body.get("status"));

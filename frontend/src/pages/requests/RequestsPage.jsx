@@ -12,7 +12,7 @@ const STATUSES  = ['NEW','ASSIGNED','IN_PROGRESS','WAITING_FOR_EMPLOYEE','RESOLV
 const PRIORITIES = ['LOW','MEDIUM','HIGH','CRITICAL']
 
 export default function RequestsPage() {
-  const { isEmployee } = useAuth()
+  const { isEmployee, isAgent } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [requests, setRequests] = useState([])
@@ -20,24 +20,39 @@ export default function RequestsPage() {
   const [page,     setPage]     = useState(0)
   const [loading,  setLoading]  = useState(true)
   const [search,   setSearch]   = useState(searchParams.get('search') || '')
-  const [status,   setStatus]   = useState('')
-  const [priority, setPriority] = useState('')
+  const [status,   setStatus]   = useState(searchParams.get('status') || '')
+  const [priority, setPriority] = useState(searchParams.get('priority') || '')
+  const mine       = searchParams.get('view') === 'mine' || searchParams.get('mine') === '1'
+  const statusesParam = searchParams.get('statuses') || ''
+  const history    = searchParams.get('history') === '1'
 
   const totalPages = Math.ceil(total / 20)
 
   const load = (p = 0) => {
     setLoading(true)
     const params = { page: p, size: 20 }
-    if (search)   params.search   = search
-    if (status)   params.status   = status
-    if (priority) params.priority = priority
+    if (search)         params.search   = search
+    if (status)         params.status   = status
+    if (priority)       params.priority = priority
+    if (statusesParam)      params.statuses = statusesParam
+    else if (history)       params.statuses = 'RESOLVED,CLOSED,CANCELLED'
+    if (mine && isAgent) params.mine    = true
     requestsApi.list(params)
       .then(r => { setRequests(r.data.content); setTotal(r.data.totalElements) })
       .catch(console.error)
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { load(0) }, [status, priority])
+  // Keep filters in sync when navigating between role-specific views
+  // (e.g. /requests?view=mine → /requests?status=NEW)
+  useEffect(() => {
+    setStatus(searchParams.get('status') || '')
+    setPriority(searchParams.get('priority') || '')
+    setSearch(searchParams.get('search') || '')
+    setPage(0)
+  }, [searchParams])
+
+  useEffect(() => { load(0) }, [status, priority, mine, statusesParam, history])
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -48,12 +63,18 @@ export default function RequestsPage() {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Requests</h1>
-          <p className="page-subtitle">{isEmployee ? 'Your support requests' : 'All support requests'}</p>
+          <h1 className="page-title">{history ? 'Request History' : isEmployee ? 'My Requests' : 'Requests'}</h1>
+          <p className="page-subtitle">
+            {history ? 'Completed and closed requests'
+              : mine ? 'Requests assigned to you'
+              : isEmployee ? 'Your support requests' : 'All support requests'}
+          </p>
         </div>
-        <button className="btn btn-primary" onClick={() => navigate('/requests/new')}>
-          <Plus size={16}/> New Request
-        </button>
+        {isEmployee && (
+          <button className="btn btn-primary" onClick={() => navigate('/requests/new')}>
+            <Plus size={16}/> New Request
+          </button>
+        )}
       </div>
 
       {/* Filters */}

@@ -77,14 +77,31 @@ public class BlockerService {
         return blockerRepository.findByCompany(company, pageable);
     }
 
+    /** Employees see only blockers they reported; other roles see company-wide. */
+    public Page<BlockerImpact> getAllFor(Profile viewer, Pageable pageable) {
+        if (viewer.getRole() == com.resolvedesk.backend.model.enums.Role.EMPLOYEE) {
+            return blockerRepository.findByReportedBy(viewer, pageable);
+        }
+        return getAll(viewer.getCompany(), pageable);
+    }
+
     public BlockerImpact getById(UUID id) {
         return blockerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Blocker", id.toString()));
     }
 
     public BlockerImpact getByIdForCompany(UUID id, Company company) {
+        return getByIdForCompany(id, company, null);
+    }
+
+    public BlockerImpact getByIdForCompany(UUID id, Company company, Profile viewer) {
         BlockerImpact blocker = getById(id);
         if (!blocker.getCompany().getId().equals(company.getId())) {
+            throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Blocker", id.toString());
+        }
+        if (viewer != null && viewer.getRole() == com.resolvedesk.backend.model.enums.Role.EMPLOYEE
+                && blocker.getReportedBy() != null
+                && !blocker.getReportedBy().getId().equals(viewer.getId())) {
             throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Blocker", id.toString());
         }
         return blocker;

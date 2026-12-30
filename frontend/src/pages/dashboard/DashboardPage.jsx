@@ -1,16 +1,17 @@
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import AdminDashboard    from './AdminDashboard'
-import ManagerDashboard  from './ManagerDashboard'
-import AgentDashboard    from './AgentDashboard'
-import EmployeeDashboard from './EmployeeDashboard'
 
-/** Single /dashboard route — renders the dashboard for the user's backend-assigned role. */
+const ROLE_HOME = {
+  ADMIN:         '/admin/dashboard',
+  MANAGER:       '/manager/dashboard',
+  SUPPORT_AGENT: '/agent/dashboard',
+  EMPLOYEE:      '/employee/dashboard',
+}
+
+/** /dashboard → redirects to the caller's role-specific dashboard. */
 export default function DashboardPage() {
   const { role } = useAuth()
-  switch (role) {
-    case 'ADMIN':         return <AdminDashboard/>
-    case 'MANAGER':       return <ManagerDashboard/>
-    case 'SUPPORT_AGENT': return <AgentDashboard/>
-    default:              return <EmployeeDashboard/>
-  }
+  return <Navigate to={ROLE_HOME[role] || '/employee/dashboard'} replace/>
 }
+
+export { ROLE_HOME }

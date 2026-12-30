@@ -21,7 +21,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/requests")
-@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('EMPLOYEE','SUPPORT_AGENT','MANAGER')")
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','EMPLOYEE','SUPPORT_AGENT','MANAGER')")
 public class RequestController {
 
     private final RequestService requestService;
@@ -31,6 +31,7 @@ public class RequestController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('EMPLOYEE')")
     public ResponseEntity<Request> create(@Valid @RequestBody CreateRequestDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(requestService.create(CurrentUser.get(), dto));
@@ -43,12 +44,14 @@ public class RequestController {
             @RequestParam(required = false) RequestStatus status,
             @RequestParam(required = false) Priority priority,
             @RequestParam(required = false) UUID departmentId,
+            @RequestParam(required = false) List<RequestStatus> statuses,
+            @RequestParam(defaultValue = "false") boolean mine,
             @RequestParam(required = false) String search) {
 
         var profile  = CurrentUser.get();
         var pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<Request> result = requestService.listFor(
-                profile, status, priority, departmentId, search, pageable);
+                profile, status, priority, departmentId, statuses, mine, search, pageable);
         return ResponseEntity.ok(result);
     }
 

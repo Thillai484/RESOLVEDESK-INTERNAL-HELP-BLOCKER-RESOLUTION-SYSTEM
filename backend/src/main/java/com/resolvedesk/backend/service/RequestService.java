@@ -45,6 +45,7 @@ public class RequestService {
     private final ProfileRepository profileRepository;
     private final NotificationService notificationService;
     private final SlaPolicyRepository slaPolicyRepository;
+    private final UserDepartmentRepository userDepartmentRepository;
 
     public RequestService(RequestRepository requestRepository,
                           DepartmentRepository departmentRepository,
@@ -54,7 +55,8 @@ public class RequestService {
                           RequestAssignmentRepository assignmentRepository,
                           ProfileRepository profileRepository,
                           NotificationService notificationService,
-                          SlaPolicyRepository slaPolicyRepository) {
+                          SlaPolicyRepository slaPolicyRepository,
+                          UserDepartmentRepository userDepartmentRepository) {
         this.requestRepository = requestRepository;
         this.departmentRepository = departmentRepository;
         this.categoryRepository = categoryRepository;
@@ -64,6 +66,13 @@ public class RequestService {
         this.profileRepository = profileRepository;
         this.notificationService = notificationService;
         this.slaPolicyRepository = slaPolicyRepository;
+        this.userDepartmentRepository = userDepartmentRepository;
+    }
+
+    /** Departments a manager is authorized to oversee. Empty = unrestricted fallback. */
+    private List<UUID> managerDeptIds(Profile manager) {
+        return userDepartmentRepository.findByProfile(manager).stream()
+                .map(ud -> ud.getDepartment().getId()).toList();
     }
 
     @Transactional
@@ -224,13 +233,65 @@ public class RequestService {
     /** Role-scoped, filter-aware request listing. */
     public Page<Request> listFor(Profile profile, RequestStatus status, Priority priority,
                                  UUID deptId, String search, Pageable pageable) {
+        return listFor(profile, status, priority, deptId, null, false, search, pageable);
+    }
+
+    public Page<Request> listFor(Profile profile, RequestStatus status, Priority priority,
+                                 UUID deptId, java.util.Collection<RequestStatus> statuses,
+                                 boolean mine, String search, Pageable pageable) {
+        var company = profile.getCompany();
+        boolean hasSearch = search != null && !search.isBlank();
+
+        // Multi-status history view
+        if (statuses != null && !statuses.isEmpty()) {
+            if (profile.getRole() == Role.EMPLOYEE) {
+                return requestRepository.listMineForEmployeeByStatuses(
+                        company, profile.getId(), statuses, priority, pageable);
+            }
+            if (profile.getRole() == Role.SUPPORT_AGENT) {
+                return requestRepository.listMineForAgentByStatuses(
+                        company, profile.getId(), statuses, priority, pageable);
+            }
+            List<UUID> deptIds = profile.getRole() == Role.MANAGER ? managerDeptIds(profile) : List.of();
+            if (profile.getRole() == Role.MANAGER && !deptIds.isEmpty()) {
+                return requestRepository.listForDeptsByStatuses(company, deptIds, statuses, priority, pageable);
+            }
+            // ADMIN / unrestricted MANAGER: fall through to in-memory filter not supported —
+            // use dept-scoped path only when deptIds present; otherwise status-set for company
+            return requestRepository.listByStatuses(company, statuses, priority, deptId, pageable);
+        }
+
+        // Agent "assigned to me only" view
+        if (mine && profile.getRole() == Role.SUPPORT_AGENT) {
+            return requestRepository.listMineForAgent(company, profile.getId(), status, priority, pageable);
+        }
+
+        // Manager department scoping
+        if (profile.getRole() == Role.MANAGER) {
+            List<UUID> deptIds = managerDeptIds(profile);
+            if (!deptIds.isEmpty()) {
+                if (deptId != null) {
+                    if (!deptIds.contains(deptId)) {
+                        return Page.empty(pageable); // cannot peek outside own departments
+                    }
+                    return requestRepository.listVisible(company, null, null,
+                            status, priority, deptId, pageable);
+                }
+                if (hasSearch) {
+                    return requestRepository.searchForDepts(company, deptIds, search, status, priority, pageable);
+                }
+                return requestRepository.listForDepts(company, deptIds, status, priority, pageable);
+            }
+            // Manager with no department assignment: company-wide fallback
+        }
+
         UUID employeeId = profile.getRole() == Role.EMPLOYEE ? profile.getId() : null;
         UUID agentId    = profile.getRole() == Role.SUPPORT_AGENT ? profile.getId() : null;
-        if (search != null && !search.isBlank()) {
-            return requestRepository.searchVisible(profile.getCompany(), search,
+        if (hasSearch) {
+            return requestRepository.searchVisible(company, search,
                     employeeId, agentId, pageable);
         }
-        return requestRepository.listVisible(profile.getCompany(), employeeId, agentId,
+        return requestRepository.listVisible(company, employeeId, agentId,
                 status, priority, deptId, pageable);
     }
 
@@ -255,7 +316,15 @@ public class RequestService {
                     throw new AccessDeniedException("This request is assigned to another agent");
                 }
             }
-            default -> { /* MANAGER, ADMIN: company-wide */ }
+            case MANAGER -> {
+                List<UUID> deptIds = managerDeptIds(viewer);
+                if (!deptIds.isEmpty()
+                        && (request.getDepartment() == null
+                            || !deptIds.contains(request.getDepartment().getId()))) {
+                    throw new AccessDeniedException("This request belongs to a department you do not manage");
+                }
+            }
+            default -> { /* ADMIN: company-wide */ }
         }
     }
 

@@ -24,7 +24,7 @@ public class DashboardController {
         var profile = CurrentUser.get();
         DashboardStatsDto stats = switch (profile.getRole()) {
             case ADMIN          -> dashboardService.getAdminStats(profile.getCompany());
-            case MANAGER        -> dashboardService.getManagerStats(profile.getCompany());
+            case MANAGER        -> dashboardService.getManagerStats(profile);
             case SUPPORT_AGENT  -> dashboardService.getAgentStats(profile);
             case EMPLOYEE       -> dashboardService.getEmployeeStats(profile);
         };

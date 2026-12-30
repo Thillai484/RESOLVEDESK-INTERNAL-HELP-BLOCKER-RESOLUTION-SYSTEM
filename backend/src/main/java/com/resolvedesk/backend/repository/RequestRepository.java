@@ -117,6 +117,96 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
                                 @Param("agentId") UUID agentId,
                                 Pageable pageable);
 
+    /** Requests in any of the given departments (manager-scoped views). */
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds AND " +
+           "(:status IS NULL OR r.status = :status) AND " +
+           "(:priority IS NULL OR r.priority = :priority)")
+    Page<Request> listForDepts(@Param("company") Company company,
+                               @Param("deptIds") java.util.Collection<UUID> deptIds,
+                               @Param("status") RequestStatus status,
+                               @Param("priority") Priority priority,
+                               Pageable pageable);
+
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds AND " +
+           "((:status IS NULL OR r.status = :status) AND (:priority IS NULL OR r.priority = :priority)) AND " +
+           "(LOWER(r.title) LIKE LOWER(CONCAT('%',:q,'%')) OR " +
+           " LOWER(r.description) LIKE LOWER(CONCAT('%',:q,'%')) OR " +
+           " r.requestNumber LIKE CONCAT('%',:q,'%'))")
+    Page<Request> searchForDepts(@Param("company") Company company,
+                                 @Param("deptIds") java.util.Collection<UUID> deptIds,
+                                 @Param("q") String query,
+                                 @Param("status") RequestStatus status,
+                                 @Param("priority") Priority priority,
+                                 Pageable pageable);
+
+    /** Requests in any of the given departments with status in a set (request history). */
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds AND " +
+           "r.status IN :statuses AND (:priority IS NULL OR r.priority = :priority)")
+    Page<Request> listForDeptsByStatuses(@Param("company") Company company,
+                                         @Param("deptIds") java.util.Collection<UUID> deptIds,
+                                         @Param("statuses") java.util.Collection<RequestStatus> statuses,
+                                         @Param("priority") Priority priority,
+                                         Pageable pageable);
+
+    /** Requests assigned to a specific agent ("my assigned" view). */
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND r.assignedTo.id = :agentId AND " +
+           "(:status IS NULL OR r.status = :status) AND (:priority IS NULL OR r.priority = :priority)")
+    Page<Request> listMineForAgent(@Param("company") Company company,
+                                   @Param("agentId") UUID agentId,
+                                   @Param("status") RequestStatus status,
+                                   @Param("priority") Priority priority,
+                                   Pageable pageable);
+
+    /** Requests assigned to a specific agent whose status is in a set. */
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND r.assignedTo.id = :agentId AND " +
+           "r.status IN :statuses AND (:priority IS NULL OR r.priority = :priority)")
+    Page<Request> listMineForAgentByStatuses(@Param("company") Company company,
+                                             @Param("agentId") UUID agentId,
+                                             @Param("statuses") java.util.Collection<RequestStatus> statuses,
+                                             @Param("priority") Priority priority,
+                                             Pageable pageable);
+
+    /** Employee's own requests filtered by a set of statuses (request history). */
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND r.createdBy.id = :employeeId AND " +
+           "r.status IN :statuses AND (:priority IS NULL OR r.priority = :priority)")
+    Page<Request> listMineForEmployeeByStatuses(@Param("company") Company company,
+                                                @Param("employeeId") UUID employeeId,
+                                                @Param("statuses") java.util.Collection<RequestStatus> statuses,
+                                                @Param("priority") Priority priority,
+                                                Pageable pageable);
+
+    // ── Manager department-scoped aggregates ────────────────────────────────
+    @Query("SELECT COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds")
+    long countByDepts(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds);
+
+    @Query("SELECT COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds AND r.status = :status")
+    long countByDeptsAndStatus(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds, @Param("status") RequestStatus status);
+
+    @Query("SELECT COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds AND r.priority = :priority AND r.status NOT IN (com.resolvedesk.backend.model.enums.RequestStatus.RESOLVED, com.resolvedesk.backend.model.enums.RequestStatus.CLOSED, com.resolvedesk.backend.model.enums.RequestStatus.CANCELLED)")
+    long countActiveCriticalByDepts(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds, @Param("priority") Priority priority);
+
+    @Query("SELECT r.status, COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds GROUP BY r.status")
+    List<Object[]> countGroupedByStatusForDepts(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds);
+
+    @Query("SELECT r.priority, COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds GROUP BY r.priority")
+    List<Object[]> countGroupedByPriorityForDepts(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds);
+
+    @Query("SELECT r.department.name, COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds GROUP BY r.department.name")
+    List<Object[]> countGroupedByDepartmentForDepts(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds);
+
+    @Query("SELECT DATE(r.createdAt), COUNT(r) FROM Request r WHERE r.company = :company AND r.department.id IN :deptIds AND r.createdAt >= :from GROUP BY DATE(r.createdAt) ORDER BY DATE(r.createdAt)")
+    List<Object[]> countDailyForDepts(@Param("company") Company company, @Param("deptIds") java.util.Collection<UUID> deptIds, @Param("from") LocalDateTime from);
+
+    /** Company-wide multi-status listing (admin / unrestricted manager history). */
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND " +
+           "(:deptId IS NULL OR r.department.id = :deptId) AND " +
+           "r.status IN :statuses AND (:priority IS NULL OR r.priority = :priority)")
+    Page<Request> listByStatuses(@Param("company") Company company,
+                                 @Param("statuses") java.util.Collection<RequestStatus> statuses,
+                                 @Param("priority") Priority priority,
+                                 @Param("deptId") UUID deptId,
+                                 Pageable pageable);
+
     @Query("SELECT r FROM Request r WHERE r.requestNumber LIKE :prefix ORDER BY r.requestNumber DESC")
     List<Request> findLatestByPrefix(@Param("prefix") String prefix, Pageable pageable);
 }

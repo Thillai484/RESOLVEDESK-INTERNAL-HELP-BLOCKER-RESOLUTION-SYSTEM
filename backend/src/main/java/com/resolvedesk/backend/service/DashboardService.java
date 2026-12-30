@@ -19,23 +19,63 @@ public class DashboardService {
     private final ProfileRepository profileRepository;
     private final DepartmentRepository departmentRepository;
     private final BlockerImpactRepository blockerRepository;
+    private final UserDepartmentRepository userDepartmentRepository;
 
     public DashboardService(RequestRepository requestRepository,
                              ProfileRepository profileRepository,
                              DepartmentRepository departmentRepository,
-                             BlockerImpactRepository blockerRepository) {
+                             BlockerImpactRepository blockerRepository,
+                             UserDepartmentRepository userDepartmentRepository) {
         this.requestRepository = requestRepository;
         this.profileRepository = profileRepository;
         this.departmentRepository = departmentRepository;
         this.blockerRepository = blockerRepository;
+        this.userDepartmentRepository = userDepartmentRepository;
     }
 
     public DashboardStatsDto getAdminStats(Company company) {
         return build(company, null, "ADMIN");
     }
 
-    public DashboardStatsDto getManagerStats(Company company) {
-        return build(company, null, "MANAGER");
+    public DashboardStatsDto getManagerStats(Profile manager) {
+        Company company = manager.getCompany();
+        List<UUID> deptIds = userDepartmentRepository.findByProfile(manager).stream()
+                .map(ud -> ud.getDepartment().getId()).toList();
+        // Managers with assigned departments see dept-scoped stats;
+        // unassigned managers fall back to company-wide stats.
+        if (deptIds.isEmpty()) {
+            return build(company, null, "MANAGER");
+        }
+        return buildForDepts(company, deptIds);
+    }
+
+    private DashboardStatsDto buildForDepts(Company company, List<UUID> deptIds) {
+        long total      = requestRepository.countByDepts(company, deptIds);
+        long open       = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.NEW);
+        long inProgress = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.IN_PROGRESS);
+        long resolved   = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.RESOLVED);
+        long critical   = requestRepository.countActiveCriticalByDepts(company, deptIds, Priority.CRITICAL);
+        long overdue    = requestRepository.findOverdueByCompany(company, LocalDateTime.now()).stream()
+                .filter(r -> r.getDepartment() != null && deptIds.contains(r.getDepartment().getId()))
+                .count();
+        long totalEmp   = profileRepository.countByCompany(company);
+        long activeEmp  = profileRepository.countByCompanyAndIsActive(company, true);
+        long depts      = departmentRepository.countByCompanyAndIsActive(company, true);
+        long blockers   = blockerRepository.countByCompanyAndStatus(company, BlockerStatus.ACTIVE);
+        long critBlockers = blockerRepository.countByCompanyAndPriorityAndStatus(company, Priority.CRITICAL, BlockerStatus.ACTIVE);
+
+        List<Map<String, Object>> byStatus = toMapList(
+                requestRepository.countGroupedByStatusForDepts(company, deptIds));
+        List<Map<String, Object>> byPriority = toMapList(
+                requestRepository.countGroupedByPriorityForDepts(company, deptIds));
+        List<Map<String, Object>> byDept = toMapList(
+                requestRepository.countGroupedByDepartmentForDepts(company, deptIds));
+        List<Map<String, Object>> overTime = toMapList(
+                requestRepository.countDailyForDepts(company, deptIds, LocalDateTime.now().minusDays(30)));
+
+        return new DashboardStatsDto(total, open, inProgress, resolved, critical, overdue,
+                totalEmp, activeEmp, depts, 0, blockers, critBlockers,
+                byStatus, byPriority, byDept, overTime);
     }
 
     public DashboardStatsDto getAgentStats(Profile agent) {
