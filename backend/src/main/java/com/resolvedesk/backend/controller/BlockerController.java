@@ -1,0 +1,59 @@
+package com.resolvedesk.backend.controller;
+
+import com.resolvedesk.backend.model.dto.CreateBlockerDto;
+import com.resolvedesk.backend.model.entity.BlockerImpact;
+import com.resolvedesk.backend.model.enums.BlockerStatus;
+import com.resolvedesk.backend.security.CurrentUser;
+import com.resolvedesk.backend.service.BlockerService;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/blockers")
+public class BlockerController {
+
+    private final BlockerService blockerService;
+
+    public BlockerController(BlockerService blockerService) {
+        this.blockerService = blockerService;
+    }
+
+    @PostMapping
+    public ResponseEntity<BlockerImpact> create(@Valid @RequestBody CreateBlockerDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(blockerService.create(CurrentUser.get(), dto));
+    }
+
+    @GetMapping
+    public ResponseEntity<Page<BlockerImpact>> list(
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "20") int size) {
+        var pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return ResponseEntity.ok(blockerService.getAll(CurrentUser.get().getCompany(), pageable));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<BlockerImpact> getById(@PathVariable UUID id) {
+        return ResponseEntity.ok(blockerService.getById(id));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
+                                                       @RequestBody Map<String, String> body) {
+        BlockerStatus status = BlockerStatus.valueOf(body.get("status"));
+        return ResponseEntity.ok(blockerService.updateStatus(id, status, CurrentUser.get()));
+    }
+
+    @GetMapping("/impact-analysis")
+    public ResponseEntity<Map<String, Object>> impactAnalysis() {
+        return ResponseEntity.ok(blockerService.getImpactAnalysis(CurrentUser.get().getCompany()));
+    }
+}
