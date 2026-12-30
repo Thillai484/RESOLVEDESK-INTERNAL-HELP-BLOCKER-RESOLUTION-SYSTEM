@@ -20,7 +20,7 @@ public class Notification {
     private Profile recipient;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "notification_type")
+    @Column(nullable = false)
     private NotificationType type;
 
     @NotBlank @Column(nullable = false)

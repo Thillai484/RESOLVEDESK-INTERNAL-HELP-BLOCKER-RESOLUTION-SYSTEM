@@ -28,7 +28,7 @@ public class Invitation {
     private String fullName;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "user_role")
+    @Column(nullable = false)
     private Role role = Role.EMPLOYEE;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -43,7 +43,7 @@ public class Invitation {
     private String token;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "invitation_status")
+    @Column(nullable = false)
     private InvitationStatus status = InvitationStatus.PENDING;
 
     @Column(name = "expires_at", nullable = false)

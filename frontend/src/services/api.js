@@ -20,7 +20,10 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   res => res,
   err => {
-    if (err.response?.status === 401) {
+    // Only redirect to login on 401 if this is NOT the auth/verify call
+    // (avoids redirect loops during initial login)
+    const url = err.config?.url || ''
+    if (err.response?.status === 401 && !url.includes('/auth/')) {
       window.location.href = '/login'
     }
     return Promise.reject(err)
@@ -49,6 +52,11 @@ export const requestsApi = {
   addComment:    (id, data)         => api.post(`/requests/${id}/comments`, data),
   getComments:   (id)               => api.get(`/requests/${id}/comments`),
   getTimeline:   (id)               => api.get(`/requests/${id}/timeline`),
+}
+
+// ── Categories ────────────────────────────────────────────────────────────────
+export const categoriesApi = {
+  list: () => api.get('/categories'),
 }
 
 // ── Blockers ──────────────────────────────────────────────────────────────────

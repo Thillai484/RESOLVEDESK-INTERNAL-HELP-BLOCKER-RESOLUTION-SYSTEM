@@ -40,7 +40,7 @@ public class Profile {
     private String employeeId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "user_role")
+    @Column(nullable = false)
     private Role role = Role.EMPLOYEE;
 
     @Column(name = "is_active", nullable = false)

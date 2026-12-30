@@ -56,11 +56,11 @@ public class BlockerImpact {
     private Profile responsibleOwner;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "priority_level")
+    @Column(nullable = false)
     private Priority priority = Priority.MEDIUM;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "blocker_status")
+    @Column(nullable = false)
     private BlockerStatus status = BlockerStatus.ACTIVE;
 
     @Column(name = "impact_description", columnDefinition = "TEXT")

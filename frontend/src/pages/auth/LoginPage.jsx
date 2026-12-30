@@ -1,7 +1,31 @@
 import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { Chrome, Shield, Users, TrendingUp, AlertTriangle } from 'lucide-react'
+import { Shield, Users, TrendingUp, AlertTriangle, AlertCircle } from 'lucide-react'
 import styles from './LoginPage.module.css'
+
+// Human-readable Firebase error messages
+const FIREBASE_ERRORS = {
+  'auth/configuration-not-found': 'Google Sign-In is not yet enabled in this project. Please contact your administrator.',
+  'auth/popup-closed-by-user':    'Sign-in was cancelled. Please try again.',
+  'auth/popup-blocked':           'Pop-up was blocked by your browser. Please allow pop-ups for this site.',
+  'auth/network-request-failed':  'Network error. Please check your connection and try again.',
+  'auth/too-many-requests':       'Too many attempts. Please wait a moment and try again.',
+  'auth/unauthorized-domain':     'This domain is not authorized for Google Sign-In. Contact your administrator.',
+  'auth/cancelled-popup-request': 'Sign-in cancelled.',
+}
+
+function friendlyError(msg) {
+  if (!msg) return null
+  for (const [code, friendly] of Object.entries(FIREBASE_ERRORS)) {
+    if (msg.includes(code)) return friendly
+  }
+  // Backend errors (no account found, deactivated, etc.)
+  if (msg.includes('No account found') || msg.includes('invitation'))
+    return 'No account found. Please contact your administrator to get an invitation.'
+  if (msg.includes('deactivated'))
+    return 'Your account has been deactivated. Contact your administrator.'
+  return msg
+}
 
 export default function LoginPage() {
   const { loginWithGoogle, error } = useAuth()
@@ -14,6 +38,8 @@ export default function LoginPage() {
     finally { setLoading(false) }
   }
 
+  const displayError = friendlyError(error)
+
   return (
     <div className={styles.page}>
       {/* Left panel */}
@@ -24,14 +50,14 @@ export default function LoginPage() {
             <h1 className={styles.brandName}>ResolveDesk</h1>
           </div>
           <h2 className={styles.tagline}>
-            Your Internal Help &<br/>Blocker Resolution Platform
+            Your Internal Help &amp;<br/>Blocker Resolution Platform
           </h2>
           <p className={styles.sub}>
             Raise requests, track blockers and monitor your team's performance — all in one place.
           </p>
           <div className={styles.features}>
             {[
-              { icon: Ticket2, label: 'Smart Request Management' },
+              { icon: TicketIcon,   label: 'Smart Request Management' },
               { icon: AlertTriangle, label: 'Blocker Impact Analysis'  },
               { icon: TrendingUp,   label: 'Real-time Analytics'       },
               { icon: Shield,       label: 'Invitation-only Access'    },
@@ -55,10 +81,10 @@ export default function LoginPage() {
             Access is limited to invited employees only.
           </p>
 
-          {error && (
+          {displayError && (
             <div className={styles.errorBox}>
-              <Shield size={15}/>
-              <span>{error}</span>
+              <AlertCircle size={15} style={{ flexShrink: 0 }}/>
+              <span>{displayError}</span>
             </div>
           )}
 
@@ -68,9 +94,9 @@ export default function LoginPage() {
             disabled={loading}
           >
             {loading ? (
-              <span className="spinner" style={{ width:18, height:18 }}/>
+              <span className="spinner" style={{ width: 18, height: 18 }}/>
             ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
@@ -89,10 +115,10 @@ export default function LoginPage() {
   )
 }
 
-// Workaround for Lucide ticket icon name
-function Ticket2(props) {
+function TicketIcon({ size }) {
   return (
-    <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={props.size} height={props.size}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+         strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
       <path d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
     </svg>
   )

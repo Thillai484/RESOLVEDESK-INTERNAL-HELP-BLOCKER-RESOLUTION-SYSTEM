@@ -24,7 +24,7 @@ public class SlaPolicy {
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "priority_level")
+    @Column(nullable = false)
     private Priority priority;
 
     @Column(name = "response_time_hours", nullable = false)

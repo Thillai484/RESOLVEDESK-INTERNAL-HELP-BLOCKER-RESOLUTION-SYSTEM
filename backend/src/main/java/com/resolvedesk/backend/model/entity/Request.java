@@ -39,11 +39,11 @@ public class Request {
     private RequestCategory category;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "priority_level")
+    @Column(nullable = false)
     private Priority priority = Priority.MEDIUM;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "request_status")
+    @Column(nullable = false)
     private RequestStatus status = RequestStatus.NEW;
 
     @ManyToOne(fetch = FetchType.LAZY)
