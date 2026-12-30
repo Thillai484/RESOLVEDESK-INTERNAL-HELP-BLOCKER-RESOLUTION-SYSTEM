@@ -26,13 +26,18 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- =============================================================================
 
 CREATE TABLE companies (
-    id         UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name       VARCHAR(255) NOT NULL UNIQUE,
-    domain     VARCHAR(255),
-    logo_url   TEXT,
-    is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP   NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP   NOT NULL DEFAULT NOW()
+    id            UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name          VARCHAR(255) NOT NULL UNIQUE,
+    domain        VARCHAR(255),
+    contact_email VARCHAR(255),
+    phone         VARCHAR(50),
+    address       TEXT,
+    timezone      VARCHAR(64)  DEFAULT 'Asia/Kolkata',
+    date_format   VARCHAR(32)  DEFAULT 'DD/MM/YYYY',
+    logo_url      TEXT,
+    is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMP    NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_companies_name ON companies(name);

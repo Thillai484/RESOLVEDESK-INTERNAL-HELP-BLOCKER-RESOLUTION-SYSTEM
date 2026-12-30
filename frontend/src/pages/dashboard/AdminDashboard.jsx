@@ -1,107 +1,123 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { adminApi } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
-import { useDashboard, greeting } from './useDashboard'
-import StatCard from '../../components/common/StatCard'
-import RecentRequests from './RecentRequests'
-import RoleBadge from './RoleBadge'
 import {
-  Ticket, Clock, TrendingUp, CheckCircle, Users, Building2,
-  AlertTriangle, Plus, MailPlus, Settings, BarChart3, Shield
+  Users, Building2, Mail, Clock, ArrowRight,
+  UserCheck, Activity, ShieldCheck,
 } from 'lucide-react'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, Legend
-} from 'recharts'
 
-const COLORS = ['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#6B7280','#14B8A6']
+const STAT_CARDS = [
+  { key:'totalUsers',        label:'Total Users',          icon:Users,     color:'var(--color-primary)' },
+  { key:'totalDepartments',  label:'Departments',          icon:Building2, color:'var(--color-accent)' },
+  { key:'totalInvitations',  label:'Total Invited',        icon:Mail,      color:'var(--color-warning)' },
+  { key:'pendingInvitations',label:'Pending Invitations',  icon:Clock,     color:'var(--color-danger)' },
+  { key:'activeUsers',       label:'Active Users',         icon:UserCheck, color:'#16a34a' },
+]
 
 export default function AdminDashboard() {
-  const { profile, companyName } = useAuth()
-  const { stats, recent, loading } = useDashboard()
+  const { user } = useAuth()
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    adminApi.overview()
+      .then(r => setData(r.data))
+      .catch(() => setData({}))
+      .finally(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="page-container"><div style={{ display:'flex', justifyContent:'center', padding:'3rem' }}><div className="spinner" style={{ width:32, height:32 }}/></div></div>
+
+  const d = data || {}
+  const co = d.company || {}
+  const companyName = co.name || 'Company'
+  const companyLogo = co.logoUrl
 
   return (
     <div className="page-container">
-      <div className="page-header">
+      {/* Welcome header */}
+      <div className="page-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'1rem' }}>
+        <div style={{ display:'flex', alignItems:'center', gap:'1rem' }}>
+          {companyLogo ? (
+            <img src={companyLogo} alt="logo" style={{ width:52, height:52, borderRadius:12, objectFit:'cover' }}/>
+          ) : (
+            <div style={{ width:52, height:52, borderRadius:12, background:'var(--color-primary)', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.4rem', fontWeight:800 }}>{companyName[0]}</div>
+          )}
+          <div>
+            <h1 className="page-title">Company Administration</h1>
+            <p className="page-subtitle">
+              {companyName} · Welcome back, {user?.displayName?.split(' ')[0] || user?.email}
+            </p>
+          </div>
+        </div>
+        <span className="badge badge-blue"><ShieldCheck size={12} style={{ marginRight:4 }}/>System Administrator</span>
+      </div>
+
+      {/* Stat cards */}
+      <div className="stats-grid" style={{ marginBottom:'1.5rem' }}>
+        {STAT_CARDS.map(c => (
+          <div key={c.key} className="stat-card">
+            <div className="stat-card-icon" style={{ color:c.color, background: c.color + '1a' }}><c.icon size={20}/></div>
+            <div className="stat-card-body">
+              <div className="stat-card-value">{d[c.key] ?? 0}</div>
+              <div className="stat-card-label">{c.label}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display:'grid', gridTemplateColumns:'2fr 1fr', gap:'1.25rem' }}>
+        {/* Recent company activity */}
         <div>
-          <h1 className="page-title">{greeting()}, {profile?.fullName?.split(' ')[0]} 👋</h1>
-          <div style={{ marginTop:'.35rem' }}><RoleBadge/></div>
-          <p className="page-subtitle">{companyName} · Administrator overview</p>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'.75rem' }}>
+            <h3 style={{ fontWeight:600, fontSize:'.95rem', display:'flex', alignItems:'center', gap:'.4rem' }}>
+              <Activity size={15}/> Recent Activity
+            </h3>
+            <Link to="/admin/audit" className="btn btn-ghost btn-sm" style={{ fontSize:'.8rem' }}>View all</Link>
+          </div>
+          <div className="card" style={{ padding:0 }}>
+            {(d.recentActivities || []).length === 0 ? (
+              <div className="empty-state" style={{ padding:'2rem' }}>
+                <Activity size={32}/>
+                <p>No recent activity</p>
+              </div>
+            ) : (
+              <div style={{ maxHeight:320, overflowY:'auto' }}>
+                {d.recentActivities.map((a, idx) => (
+                  <div key={idx} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'.7rem 1rem', borderBottom:'1px solid var(--color-border)', fontSize:'.85rem' }}>
+                    <div>
+                      <div style={{ fontWeight:500 }}>{a.action?.replace(/_/g,' ')}</div>
+                      <div style={{ color:'var(--color-text-muted)', fontSize:'.75rem' }}>{a.performedBy || 'System'}{a.entityType ? ` · ${a.entityType}` : ''}{a.details ? ` — ${a.details}` : ''}</div>
+                    </div>
+                    <div style={{ color:'var(--color-text-muted)', fontSize:'.75rem', whiteSpace:'nowrap' }}>{a.createdAt ? new Date(a.createdAt).toLocaleString() : ''}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Quick actions */}
+        <div>
+          <h3 style={{ fontWeight:600, fontSize:'.95rem', marginBottom:'.75rem' }}>Quick Actions</h3>
+          <div style={{ display:'flex', flexDirection:'column', gap:'.6rem' }}>
+            {[
+              { to:'/admin/invitations', label:'Invite Employee', icon:Mail },
+              { to:'/admin/employees',   label:'Manage Employees', icon:Users },
+              { to:'/admin/departments', label:'Departments', icon:Building2 },
+              { to:'/admin/company',    label:'Company Profile', icon:Building2 },
+            ].map(q => (
+              <Link key={q.to} to={q.to} className="card" style={{ display:'flex', alignItems:'center', gap:'.75rem', padding:'.85rem 1rem', textDecoration:'none', color:'inherit' }}>
+                <div className="stat-card-icon" style={{ color:'var(--color-primary)', background:'rgba(27,58,107,.08)', width:36, height:36 }}><q.icon size={17}/></div>
+                <span style={{ fontWeight:500, fontSize:'.9rem' }}>{q.label}</span>
+                <ArrowRight size={14} style={{ marginLeft:'auto', color:'var(--color-text-muted)' }}/>
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="grid-4" style={{ marginBottom:'1.5rem' }}>
-        <StatCard loading={loading} icon={<Ticket size={20}/>}      label="Total Requests"    value={stats?.totalRequests}     color="#2563EB"/>
-        <StatCard loading={loading} icon={<Clock size={20}/>}        label="Open"              value={stats?.openRequests}      color="#F59E0B"/>
-        <StatCard loading={loading} icon={<TrendingUp size={20}/>}   label="In Progress"       value={stats?.inProgressRequests} color="#8B5CF6"/>
-        <StatCard loading={loading} icon={<CheckCircle size={20}/>}  label="Resolved"          value={stats?.resolvedRequests}  color="#10B981"/>
-        <StatCard loading={loading} icon={<Users size={20}/>}       label="Active Employees"  value={stats?.activeEmployees}   color="#06B6D4"/>
-        <StatCard loading={loading} icon={<Building2 size={20}/>}   label="Departments"       value={stats?.totalDepartments}  color="#6366F1"/>
-        <StatCard loading={loading} icon={<AlertTriangle size={20}/>} label="Active Blockers" value={stats?.activeBlockers}   color="#EF4444"/>
-        <StatCard loading={loading} icon={<Clock size={20}/>}        label="SLA Breaches"     value={stats?.slaBreaches}       color="#DC2626"/>
-      </div>
-
-      {/* Quick actions */}
-      <div style={{ display:'flex', gap:'.75rem', flexWrap:'wrap', marginBottom:'1.5rem' }}>
-        <Link to="/admin/invitations" className="btn btn-primary"><MailPlus size={15}/> Invite Employee</Link>
-        <Link to="/admin/departments" className="btn btn-secondary"><Building2 size={15}/> Departments</Link>
-        <Link to="/admin/sla" className="btn btn-secondary"><Settings size={15}/> SLA Policies</Link>
-        <Link to="/admin/audit" className="btn btn-secondary"><Shield size={15}/> Audit Logs</Link>
-        <Link to="/analytics" className="btn btn-secondary"><BarChart3 size={15}/> Analytics</Link>
-      </div>
-
-      {!loading && stats && (
-        <div className="grid-2" style={{ gap:'1.25rem', marginBottom:'1.5rem' }}>
-          {stats.requestsByStatus?.length > 0 && (
-            <div className="card">
-              <h3 style={{ fontWeight:600, marginBottom:'1.25rem', fontSize:'.95rem' }}>Requests by Status</h3>
-              <ResponsiveContainer width="100%" height={240}>
-                <PieChart>
-                  <Pie data={stats.requestsByStatus} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={85} label={e => e.name}>
-                    {stats.requestsByStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]}/>)}
-                  </Pie>
-                  <Tooltip/><Legend/>
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          {stats.requestsByDepartment?.length > 0 && (
-            <div className="card">
-              <h3 style={{ fontWeight:600, marginBottom:'1.25rem', fontSize:'.95rem' }}>Requests by Department</h3>
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={stats.requestsByDepartment} margin={{ top:5, right:10, left:-10, bottom:5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)"/>
-                  <XAxis dataKey="name" tick={{ fontSize:11 }}/>
-                  <YAxis tick={{ fontSize:11 }}/>
-                  <Tooltip/>
-                  <Bar dataKey="value" fill="#6366F1" radius={[4,4,0,0]}/>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          {stats.requestsOverTime?.length > 0 && (
-            <div className="card" style={{ gridColumn:'1/-1' }}>
-              <h3 style={{ fontWeight:600, marginBottom:'1.25rem', fontSize:'.95rem' }}>Requests Over Time (Last 30 Days)</h3>
-              <ResponsiveContainer width="100%" height={210}>
-                <LineChart data={stats.requestsOverTime} margin={{ top:5, right:10, left:-10, bottom:5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)"/>
-                  <XAxis dataKey="name" tick={{ fontSize:11 }}/>
-                  <YAxis tick={{ fontSize:11 }}/>
-                  <Tooltip/>
-                  <Line type="monotone" dataKey="value" stroke="#3B82F6" strokeWidth={2} dot={false}/>
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="card" style={{ padding:0, overflow:'hidden' }}>
-        <div style={{ padding:'1rem 1.25rem', borderBottom:'1px solid var(--color-border)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-          <h3 style={{ fontWeight:600, fontSize:'.95rem' }}>Recent Requests</h3>
-          <Link to="/requests" style={{ fontSize:'.82rem', color:'var(--color-primary)' }}>View all →</Link>
-        </div>
-        <RecentRequests requests={recent} loading={loading}/>
-      </div>
     </div>
   )
 }

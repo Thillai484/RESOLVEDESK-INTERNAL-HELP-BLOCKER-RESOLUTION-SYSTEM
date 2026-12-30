@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { authApi } from '../services/api'
+import { uploadToStorage } from '../services/fileApi'
+import { auth } from '../services/firebase'
+import { sendPasswordResetEmail } from 'firebase/auth'
 import { useToast } from '../hooks/useToast'
 import ToastContainer from '../components/common/Toast'
 import { formatDateTime } from '../utils/formatters'
-import { Mail, Phone, User, Shield, Building2, Calendar, Pencil, X, Check } from 'lucide-react'
+import { Mail, Phone, User, Shield, Building2, Calendar, Pencil, X, Check, Camera, KeyRound } from 'lucide-react'
 
 export default function ProfilePage() {
   const { profile, refreshProfile } = useAuth()
@@ -12,6 +15,9 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ fullName: '', phoneNumber: '' })
   const [saving, setSaving] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [resettingPw, setResettingPw] = useState(false)
+  const avatarRef = useRef(null)
 
   if (!profile) return null
 
@@ -33,6 +39,28 @@ export default function ProfilePage() {
     } finally { setSaving(false) }
   }
 
+  const handleAvatar = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      const { downloadUrl } = await uploadToStorage(file, `avatars/${profile.id}`)
+      await authApi.updateProfile({ avatarUrl: downloadUrl })
+      await refreshProfile()
+      success('Profile photo updated')
+    } catch { showError('Failed to upload photo') }
+    finally { setUploadingAvatar(false); e.target.value = '' }
+  }
+
+  const changePassword = async () => {
+    setResettingPw(true)
+    try {
+      await sendPasswordResetEmail(auth, profile.email)
+      success(`Password reset link sent to ${profile.email}`)
+    } catch { showError('Failed to send reset email') }
+    finally { setResettingPw(false) }
+  }
+
   return (
     <div className="page-container" style={{ maxWidth:600 }}>
       <ToastContainer toasts={toasts}/>
@@ -47,13 +75,21 @@ export default function ProfilePage() {
 
       <div className="card">
         <div style={{ display:'flex', alignItems:'center', gap:'1.25rem', marginBottom:'1.5rem', paddingBottom:'1.5rem', borderBottom:'1px solid var(--color-border)' }}>
-          {profile.avatarUrl ? (
-            <img src={profile.avatarUrl} alt="" style={{ width:72, height:72, borderRadius:'50%', objectFit:'cover' }}/>
-          ) : (
-            <div style={{ width:72, height:72, borderRadius:'50%', background:'var(--color-primary)', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.6rem', fontWeight:700 }}>
-              {profile.fullName?.[0]}
-            </div>
-          )}
+          <div style={{ position:'relative', flexShrink:0 }}>
+            {profile.avatarUrl ? (
+              <img src={profile.avatarUrl} alt="" style={{ width:72, height:72, borderRadius:'50%', objectFit:'cover' }}/>
+            ) : (
+              <div style={{ width:72, height:72, borderRadius:'50%', background:'var(--color-primary)', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.6rem', fontWeight:700 }}>
+                {profile.fullName?.[0]}
+              </div>
+            )}
+            <button type="button" onClick={() => avatarRef.current?.click()}
+              style={{ position:'absolute', bottom:-2, right:-2, width:26, height:26, borderRadius:'50%', background:'var(--color-primary)', color:'#fff', border:'2px solid #fff', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}
+              title="Change photo">
+              {uploadingAvatar ? <span className="spinner" style={{width:11,height:11}}/> : <Camera size={12}/>}
+            </button>
+            <input ref={avatarRef} type="file" accept="image/*" hidden onChange={handleAvatar}/>
+          </div>
           <div>
             <h2 style={{ fontWeight:700, fontSize:'1.2rem' }}>{profile.fullName}</h2>
             <span style={{ background:'var(--color-primary-light)', color:'var(--color-primary)', padding:'2px 10px', borderRadius:999, fontSize:'.78rem', fontWeight:600 }}>
@@ -98,6 +134,16 @@ export default function ProfilePage() {
                 </div>
               </div>
             ))}
+            <div style={{ display:'flex', alignItems:'center', gap:'.85rem', padding:'.65rem 0' }}>
+              <KeyRound size={17} style={{ color:'var(--color-text-muted)', flexShrink:0 }}/>
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:'.72rem', color:'var(--color-text-muted)', fontWeight:500 }}>Password</div>
+                <div style={{ fontSize:'.9rem', fontWeight:500 }}>••••••••</div>
+              </div>
+              <button className="btn btn-secondary btn-sm" onClick={changePassword} disabled={resettingPw}>
+                {resettingPw ? <span className="spinner" style={{width:12,height:12}}/> : 'Change'}
+              </button>
+            </div>
           </>
         )}
       </div>

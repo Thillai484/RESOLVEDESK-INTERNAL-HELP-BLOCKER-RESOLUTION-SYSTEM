@@ -25,15 +25,38 @@ public class AdminController {
     private final DepartmentService departmentService;
     private final ProfileService profileService;
     private final AuditLogService auditLogService;
+    private final CompanyService companyService;
 
     public AdminController(InvitationService invitationService,
                            DepartmentService departmentService,
                            ProfileService profileService,
-                           AuditLogService auditLogService) {
+                           AuditLogService auditLogService,
+                           CompanyService companyService) {
         this.invitationService = invitationService;
         this.departmentService = departmentService;
         this.profileService    = profileService;
         this.auditLogService   = auditLogService;
+        this.companyService    = companyService;
+    }
+
+    // ── Company administration ────────────────────────────────────────────────
+    @GetMapping("/overview")
+    public ResponseEntity<AdminOverviewDto> overview() {
+        var me = CurrentUser.get();
+        return ResponseEntity.ok(companyService.getOverview(me.getCompany(), me.getFullName()));
+    }
+
+    @GetMapping("/company")
+    public ResponseEntity<Company> getCompany() {
+        return ResponseEntity.ok(companyService.getCompany(CurrentUser.get().getCompany()));
+    }
+
+    @PatchMapping("/company")
+    public ResponseEntity<Company> updateCompany(@Valid @RequestBody UpdateCompanyDto dto) {
+        Company c = companyService.updateCompany(CurrentUser.get().getCompany(), dto);
+        auditLogService.log(CurrentUser.get().getCompany(), CurrentUser.get(),
+                "COMPANY_UPDATED", "COMPANY", c.getId(), "Company profile updated");
+        return ResponseEntity.ok(c);
     }
 
     // ── Invitations ─────────────────────────────────────────────────────────
@@ -83,7 +106,7 @@ public class AdminController {
     @PatchMapping("/employees/{id}")
     public ResponseEntity<Profile> updateEmployee(@PathVariable UUID id,
                                                    @RequestBody UpdateProfileDto dto) {
-        Profile p = profileService.update(id, dto, CurrentUser.get().getCompany());
+        Profile p = profileService.update(id, dto, CurrentUser.get());
         auditLogService.log(CurrentUser.get().getCompany(), CurrentUser.get(),
                 "EMPLOYEE_UPDATED", "PROFILE", id, "Updated " + p.getEmail());
         return ResponseEntity.ok(p);
@@ -91,7 +114,7 @@ public class AdminController {
 
     @PatchMapping("/employees/{id}/toggle-active")
     public ResponseEntity<Profile> toggleActive(@PathVariable UUID id) {
-        Profile p = profileService.toggleActive(id, CurrentUser.get().getCompany());
+        Profile p = profileService.toggleActive(id, CurrentUser.get());
         auditLogService.log(CurrentUser.get().getCompany(), CurrentUser.get(),
                 p.getIsActive() ? "EMPLOYEE_ACTIVATED" : "EMPLOYEE_DEACTIVATED",
                 "PROFILE", id, p.getEmail() + " is now " + (p.getIsActive() ? "active" : "inactive"));

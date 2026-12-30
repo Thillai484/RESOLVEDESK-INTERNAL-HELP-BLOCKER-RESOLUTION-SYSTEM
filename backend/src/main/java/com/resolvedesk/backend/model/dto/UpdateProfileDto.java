@@ -7,6 +7,7 @@ public record UpdateProfileDto(
         String fullName,
         String phoneNumber,
         String employeeId,
+        String avatarUrl,
         Role role,
         UUID departmentId,
         Boolean isActive

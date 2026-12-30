@@ -236,9 +236,10 @@ public class AuthService {
     private Invitation findUsableInvitation(String token) {
         Invitation invitation = invitationRepository.findByToken(token)
                 .orElseThrow(() -> new BadRequestException("Invalid invitation token"));
-        // PENDING = email delivered or link shared; FAILED = delivery failed but
-        // the token is still valid if the admin shares the link manually.
+        // PENDING/SENT = usable; FAILED = delivery failed but the token is still
+        // valid if the admin shares the link manually.
         if (invitation.getStatus() != InvitationStatus.PENDING
+                && invitation.getStatus() != InvitationStatus.SENT
                 && invitation.getStatus() != InvitationStatus.FAILED) {
             throw new BadRequestException("Invitation has already been used or expired");
         }
@@ -300,6 +301,7 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Profile not found"));
         if (dto.fullName()    != null) profile.setFullName(dto.fullName());
         if (dto.phoneNumber() != null) profile.setPhoneNumber(dto.phoneNumber());
+        if (dto.avatarUrl()   != null) profile.setAvatarUrl(dto.avatarUrl());
         profileRepository.save(profile);
         return toAuthResponse(profile);
     }

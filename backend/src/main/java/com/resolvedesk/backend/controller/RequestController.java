@@ -21,6 +21,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/requests")
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('EMPLOYEE','SUPPORT_AGENT','MANAGER')")
 public class RequestController {
 
     private final RequestService requestService;

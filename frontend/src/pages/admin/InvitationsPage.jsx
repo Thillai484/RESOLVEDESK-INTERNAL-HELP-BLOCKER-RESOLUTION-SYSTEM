@@ -16,7 +16,7 @@ export default function InvitationsPage() {
   const [total,       setTotal]       = useState(0)
   const [loading,     setLoading]     = useState(true)
   const [showModal,   setShowModal]   = useState(false)
-  const [form, setForm] = useState({ email:'', fullName:'', role:'EMPLOYEE', departmentId:'' })
+  const [form, setForm] = useState({ email:'', fullName:'', phoneNumber:'', role:'EMPLOYEE', departmentId:'' })
   const [submitting, setSubmitting] = useState(false)
   const [inviteLink, setInviteLink] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -47,7 +47,7 @@ export default function InvitationsPage() {
       if (res.data?.token) {
         setInviteLink(`${window.location.origin}/invite?token=${res.data.token}`)
       }
-      setForm({ email:'', fullName:'', role:'EMPLOYEE', departmentId:'' })
+      setForm({ email:'', fullName:'', phoneNumber:'', role:'EMPLOYEE', departmentId:'' })
       load()
     } catch (err) { showError(err.response?.data?.message || 'Failed to send invitation') }
     finally { setSubmitting(false) }
@@ -84,7 +84,7 @@ export default function InvitationsPage() {
     } catch { showError('Failed to revoke') }
   }
 
-  const STATUS_COLORS = { PENDING:'pill-new', ACCEPTED:'pill-resolved', EXPIRED:'pill-cancelled', REVOKED:'pill-cancelled', FAILED:'pill-cancelled' }
+  const STATUS_COLORS = { PENDING:'pill-new', SENT:'pill-new', ACCEPTED:'pill-resolved', EXPIRED:'pill-cancelled', REVOKED:'pill-cancelled', FAILED:'pill-cancelled' }
 
   return (
     <div className="page-container">
@@ -115,6 +115,10 @@ export default function InvitationsPage() {
               <div className="form-group">
                 <label className="form-label">Email Address</label>
                 <input className="form-input" type="email" placeholder="employee@company.com" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))}/>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Phone Number (optional)</label>
+                <input className="form-input" type="tel" placeholder="+1 555 000 0000" value={form.phoneNumber} onChange={e => setForm(f => ({ ...f, phoneNumber: e.target.value }))}/>
               </div>
               <div className="form-group">
                 <label className="form-label">Role</label>
@@ -195,7 +199,7 @@ export default function InvitationsPage() {
                               <RefreshCw size={14}/>
                             </button>
                           )}
-                          {(i.status === 'PENDING' || i.status === 'FAILED') && (
+                          {(i.status === 'PENDING' || i.status === 'SENT' || i.status === 'FAILED') && (
                             <button className="btn btn-ghost" style={{ padding:'.3rem .5rem', color:'var(--color-danger)' }} title="Revoke"
                                     onClick={() => revoke(i.id)}>
                               <Trash2 size={14}/>

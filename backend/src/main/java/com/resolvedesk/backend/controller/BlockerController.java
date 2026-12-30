@@ -18,6 +18,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/blockers")
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('EMPLOYEE','SUPPORT_AGENT','MANAGER')")
 public class BlockerController {
 
     private final BlockerService blockerService;
@@ -46,7 +47,7 @@ public class BlockerController {
     }
 
     @PatchMapping("/{id}/status")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
                                                        @RequestBody Map<String, String> body) {
         BlockerStatus status = BlockerStatus.valueOf(body.get("status"));

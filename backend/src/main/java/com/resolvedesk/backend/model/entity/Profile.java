@@ -58,6 +58,9 @@ public class Profile {
     @UpdateTimestamp @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @OneToMany(mappedBy = "profile", fetch = FetchType.LAZY)
+    private java.util.List<UserDepartment> userDepartments = new java.util.ArrayList<>();
+
     public Profile() {}
 
     public UUID getId() { return id; }
@@ -68,6 +71,15 @@ public class Profile {
     public String getAvatarUrl() { return avatarUrl; }
     public String getPhoneNumber() { return phoneNumber; }
     public String getEmployeeId() { return employeeId; }
+
+    /** Department names for admin employee listings (derived, not persisted). */
+    public java.util.List<String> getDepartmentNames() {
+        if (userDepartments == null) return java.util.List.of();
+        return userDepartments.stream()
+                .map(ud -> ud.getDepartment() != null ? ud.getDepartment().getName() : null)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
     public Role getRole() { return role; }
     public Boolean getIsActive() { return isActive; }
     public LocalDateTime getLastLoginAt() { return lastLoginAt; }

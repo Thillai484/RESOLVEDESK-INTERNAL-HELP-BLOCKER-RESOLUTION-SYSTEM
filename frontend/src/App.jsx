@@ -20,6 +20,8 @@ import DepartmentsPage from './pages/admin/DepartmentsPage'
 import InvitationsPage from './pages/admin/InvitationsPage'
 import AuditLogsPage   from './pages/admin/AuditLogsPage'
 import SlaPoliciesPage from './pages/admin/SlaPoliciesPage'
+import CompanyProfilePage from './pages/admin/CompanyProfilePage'
+import CompanySettingsPage from './pages/admin/CompanySettingsPage'
 import NotFoundPage    from './pages/NotFoundPage'
 
 function ProtectedRoute({ children, roles }) {
@@ -45,18 +47,21 @@ function AppRoutes() {
       <Route element={<ProtectedRoute><MainLayout/></ProtectedRoute>}>
         <Route index element={<Navigate to="/dashboard" replace/>}/>
         <Route path="/dashboard"    element={<DashboardPage/>}/>
-        <Route path="/requests"     element={<RequestsPage/>}/>
-        <Route path="/requests/new" element={<NewRequestPage/>}/>
-        <Route path="/requests/:id" element={<RequestDetail/>}/>
-        <Route path="/blockers"     element={<BlockersPage/>}/>
-        <Route path="/blockers/new" element={<NewBlockerPage/>}/>
-        <Route path="/blockers/:id" element={<BlockerDetail/>}/>
-        <Route path="/analytics"    element={<AnalyticsPage/>}/>
+        {/* Operational routes — admin excluded */}
+        <Route path="/requests"     element={<ProtectedRoute roles={['EMPLOYEE','SUPPORT_AGENT','MANAGER']}><RequestsPage/></ProtectedRoute>}/>
+        <Route path="/requests/new" element={<ProtectedRoute roles={['EMPLOYEE']}><NewRequestPage/></ProtectedRoute>}/>
+        <Route path="/requests/:id" element={<ProtectedRoute roles={['EMPLOYEE','SUPPORT_AGENT','MANAGER']}><RequestDetail/></ProtectedRoute>}/>
+        <Route path="/blockers"     element={<ProtectedRoute roles={['EMPLOYEE','SUPPORT_AGENT','MANAGER']}><BlockersPage/></ProtectedRoute>}/>
+        <Route path="/blockers/new" element={<ProtectedRoute roles={['EMPLOYEE']}><NewBlockerPage/></ProtectedRoute>}/>
+        <Route path="/blockers/:id" element={<ProtectedRoute roles={['EMPLOYEE','SUPPORT_AGENT','MANAGER']}><BlockerDetail/></ProtectedRoute>}/>
+        <Route path="/analytics"    element={<ProtectedRoute roles={['MANAGER','ADMIN']}><AnalyticsPage/></ProtectedRoute>}/>
         <Route path="/notifications" element={<NotificationsPage/>}/>
         <Route path="/profile"      element={<ProfilePage/>}/>
         <Route path="/admin/employees"   element={<ProtectedRoute roles={['ADMIN']}><EmployeesPage/></ProtectedRoute>}/>
         <Route path="/admin/departments" element={<ProtectedRoute roles={['ADMIN']}><DepartmentsPage/></ProtectedRoute>}/>
         <Route path="/admin/invitations" element={<ProtectedRoute roles={['ADMIN']}><InvitationsPage/></ProtectedRoute>}/>
+        <Route path="/admin/company"     element={<ProtectedRoute roles={['ADMIN']}><CompanyProfilePage/></ProtectedRoute>}/>
+        <Route path="/admin/settings"    element={<ProtectedRoute roles={['ADMIN']}><CompanySettingsPage/></ProtectedRoute>}/>
         <Route path="/admin/audit"       element={<ProtectedRoute roles={['ADMIN']}><AuditLogsPage/></ProtectedRoute>}/>
         <Route path="/admin/sla"         element={<ProtectedRoute roles={['ADMIN']}><SlaPoliciesPage/></ProtectedRoute>}/>
       </Route>

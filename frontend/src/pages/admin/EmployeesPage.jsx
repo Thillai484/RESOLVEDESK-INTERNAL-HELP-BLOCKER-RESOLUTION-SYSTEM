@@ -6,7 +6,9 @@ import Pagination from '../../components/common/Pagination'
 import { Search, UserCheck, UserX, Edit2 } from 'lucide-react'
 import { formatDateTime } from '../../utils/formatters'
 
-const ROLES = ['EMPLOYEE','SUPPORT_AGENT','MANAGER','ADMIN']
+// Only non-admin roles may be assigned — the single ADMIN per company is
+// created via company registration, never through employee management.
+const ROLES = ['EMPLOYEE','SUPPORT_AGENT','MANAGER']
 
 export default function EmployeesPage() {
   const { toasts, success, error: showError } = useToast()
@@ -17,6 +19,13 @@ export default function EmployeesPage() {
   const [loading,  setLoading]   = useState(true)
   const [editing,  setEditing]   = useState(null)
   const [editForm, setEditForm]  = useState({})
+  const [departments, setDepartments] = useState([])
+
+  useEffect(() => {
+    adminApi.departments.list()
+      .then(r => setDepartments((r.data || []).filter(d => d.isActive !== false)))
+      .catch(() => {})
+  }, [])
 
   const load = (p = 0, q = search) => {
     setLoading(true)
@@ -82,11 +91,24 @@ export default function EmployeesPage() {
                 <label className="form-label">Full Name</label>
                 <input className="form-input" value={editForm.fullName || ''} onChange={e => setEditForm(f => ({ ...f, fullName: e.target.value }))}/>
               </div>
+              {editing.role !== 'ADMIN' && (
+                <div className="form-group">
+                  <label className="form-label">Role</label>
+                  <select className="form-input form-select" value={editForm.role || ''} onChange={e => setEditForm(f => ({ ...f, role: e.target.value }))}>
+                    {ROLES.map(r => <option key={r} value={r}>{r.replace('_',' ')}</option>)}
+                  </select>
+                </div>
+              )}
               <div className="form-group">
-                <label className="form-label">Role</label>
-                <select className="form-input form-select" value={editForm.role || ''} onChange={e => setEditForm(f => ({ ...f, role: e.target.value }))}>
-                  {ROLES.map(r => <option key={r} value={r}>{r.replace('_',' ')}</option>)}
+                <label className="form-label">Department</label>
+                <select className="form-input form-select" value={editForm.departmentId || ''} onChange={e => setEditForm(f => ({ ...f, departmentId: e.target.value || null }))}>
+                  <option value="">— Unassigned —</option>
+                  {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Phone Number</label>
+                <input className="form-input" value={editForm.phoneNumber || ''} onChange={e => setEditForm(f => ({ ...f, phoneNumber: e.target.value }))}/>
               </div>
               <div className="form-group">
                 <label className="form-label">Employee ID</label>
@@ -110,7 +132,7 @@ export default function EmployeesPage() {
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                  <tr><th>Employee</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr>
+                  <tr><th>Employee</th><th>Email</th><th>Role</th><th>Department</th><th>Status</th><th>Last Login</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   {employees.map(e => (
@@ -125,12 +147,13 @@ export default function EmployeesPage() {
                       </td>
                       <td style={{ fontSize:'.85rem', color:'var(--color-text-muted)' }}>{e.email}</td>
                       <td><span className="pill pill-new">{e.role?.replace('_',' ')}</span></td>
+                      <td style={{ fontSize:'.85rem', color:'var(--color-text-muted)' }}>{e.departmentNames?.length ? e.departmentNames.join(', ') : '—'}</td>
                       <td><span className={`pill ${e.isActive ? 'pill-resolved' : 'pill-cancelled'}`}>{e.isActive ? 'Active' : 'Inactive'}</span></td>
                       <td style={{ fontSize:'.8rem', color:'var(--color-text-muted)' }}>{formatDateTime(e.lastLoginAt) || '—'}</td>
                       <td>
                         <div style={{ display:'flex', gap:'.35rem' }}>
                           <button className="btn btn-ghost" style={{ padding:'.3rem .5rem' }}
-                            onClick={() => { setEditing(e); setEditForm({ fullName: e.fullName, role: e.role, employeeId: e.employeeId }) }}>
+                            onClick={() => { setEditing(e); setEditForm({ fullName: e.fullName, role: e.role, employeeId: e.employeeId, phoneNumber: e.phoneNumber || '', departmentId: e.departmentIds?.[0] || null }) }}>
                             <Edit2 size={14}/>
                           </button>
                           <button className="btn btn-ghost" style={{ padding:'.3rem .5rem', color: e.isActive ? 'var(--color-danger)' : 'var(--color-success)' }}

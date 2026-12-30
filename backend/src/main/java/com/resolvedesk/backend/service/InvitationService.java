@@ -42,7 +42,8 @@ public class InvitationService {
         // FAILED / EXPIRED / REVOKED / ACCEPTED invitations may be re-issued.
         invitationRepository.findFirstByEmailAndCompanyOrderByCreatedAtDesc(dto.email(), company)
                 .ifPresent(existing -> {
-                    boolean live = existing.getStatus() == InvitationStatus.PENDING
+                    boolean live = (existing.getStatus() == InvitationStatus.PENDING
+                            || existing.getStatus() == InvitationStatus.SENT)
                             && existing.getExpiresAt().isAfter(LocalDateTime.now());
                     if (live) {
                         throw new BadRequestException(
@@ -99,17 +100,17 @@ public class InvitationService {
         return deliverInvitation(saved, company.getName());
     }
 
-    /** Sends the invitation email; marks FAILED honestly when delivery fails. */
+    /** Sends the invitation email; SENT on delivery, FAILED honestly on failure. */
     private Invitation deliverInvitation(Invitation invitation, String companyName) {
         try {
             emailService.sendInvitation(
                     invitation.getEmail(), invitation.getFullName(), invitation.getToken(),
                     companyName, invitation.getRole().name(), invitation.getExpiresAt());
+            invitation.setStatus(InvitationStatus.SENT);
         } catch (Exception e) {
             invitation.setStatus(InvitationStatus.FAILED);
-            invitationRepository.save(invitation);
         }
-        return invitation;
+        return invitationRepository.save(invitation);
     }
 
     public Page<Invitation> getAll(Company company, Pageable pageable) {

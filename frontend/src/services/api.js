@@ -87,6 +87,11 @@ export const notificationsApi = {
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 export const adminApi = {
+  overview:       ()     => api.get('/admin/overview'),
+  company: {
+    get:    ()     => api.get('/admin/company'),
+    update: (data) => api.patch('/admin/company', data),
+  },
   invitations: {
     list:   (params) => api.get('/admin/invitations', { params }),
     invite: (data)   => api.post('/admin/invitations', data),
