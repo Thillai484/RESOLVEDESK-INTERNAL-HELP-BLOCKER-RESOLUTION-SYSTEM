@@ -30,12 +30,12 @@ function friendly(msg) {
   if (msg.includes('deactivated'))
     return 'Your account has been deactivated.'
   if (msg.includes('403') || msg.includes('status code 403'))
-    return 'Access denied. Your Google account is not registered in this system. Contact your administrator.'
+    return 'This account is not registered in ResolveDesk yet — register your company or use an invited account.'
   return msg
 }
 
 export default function LoginPage() {
-  const { loginWithGoogle, loginWithEmail, error, loading: authLoading } = useAuth()
+  const { loginWithGoogle, loginWithEmail, error, loading: authLoading, user, profile, logout } = useAuth()
   const [tab,      setTab]      = useState('google')   // 'google' | 'email'
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
@@ -44,6 +44,7 @@ export default function LoginPage() {
   const [notice,   setNotice]   = useState(null)
 
   const displayError = friendly(error)
+  const orphanedSession = !!user && !profile && !authLoading
 
   const handleGoogle = async () => {
     setBusy(true)
@@ -105,6 +106,20 @@ export default function LoginPage() {
         <div className={styles.card}>
           <h2 className={styles.cardTitle}>Sign In</h2>
           <p className={styles.cardSub}>Access is limited to invited employees only.</p>
+
+          {/* Orphaned Firebase session — no ResolveDesk profile */}
+          {orphanedSession && (
+            <div style={{ background:'rgba(201,168,76,.12)', border:'1px solid var(--color-accent)', borderRadius:'var(--radius-sm)', padding:'.85rem 1rem', marginBottom:'1.25rem', fontSize:'.83rem' }}>
+              <div style={{ fontWeight:600, marginBottom:'.25rem' }}>Signed in as {user.email}</div>
+              <div style={{ color:'var(--color-text-muted)', marginBottom:'.6rem' }}>
+                This account has no ResolveDesk profile. Register your company as administrator, or sign out and use an invited account.
+              </div>
+              <div style={{ display:'flex', gap:'.6rem' }}>
+                <Link to="/register/admin" className="btn btn-primary btn-sm" style={{ flex:1, justifyContent:'center' }}>Register Company</Link>
+                <button className="btn btn-secondary btn-sm" onClick={logout}>Sign Out</button>
+              </div>
+            </div>
+          )}
 
           {/* Error banner */}
           {displayError && (
