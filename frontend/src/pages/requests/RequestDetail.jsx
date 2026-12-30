@@ -7,8 +7,12 @@ import ToastContainer from '../../components/common/Toast'
 import StatusBadge from '../../components/common/StatusBadge'
 import PriorityBadge from '../../components/common/PriorityBadge'
 import { formatDateTime, timeAgo } from '../../utils/formatters'
-import { ChevronLeft, Send, Lock, User, Clock, ArrowRight } from 'lucide-react'
+import { ChevronLeft, Send, Lock, User, Clock, ArrowRight, Paperclip, Mic } from 'lucide-react'
 import SlaIndicator from '../../components/common/SlaIndicator'
+import FileUpload from '../../components/common/FileUpload'
+import AttachmentList from '../../components/common/AttachmentList'
+import VoiceRecorder from '../../components/common/VoiceRecorder'
+import VoiceRecordingList from '../../components/common/VoiceRecordingList'
 
 const VALID_NEXT = {
   NEW: ['ASSIGNED','CANCELLED'],
@@ -131,7 +135,7 @@ export default function RequestDetail() {
           {/* Tabs */}
           <div className="card" style={{ padding:0, overflow:'hidden' }}>
             <div style={{ display:'flex', borderBottom:'1px solid var(--color-border)' }}>
-              {['comments','timeline'].map(t => (
+              {['comments','timeline','attachments','voice'].map(t => (
                 <button key={t} onClick={() => setTab(t)}
                   style={{ padding:'.75rem 1.25rem', background:'none', border:'none', fontWeight:tab===t?600:400,
                     color:tab===t?'var(--color-primary)':'var(--color-text-muted)',
@@ -197,6 +201,25 @@ export default function RequestDetail() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+              {tab === 'attachments' && (
+                <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
+                  <AttachmentList requestId={id}/>
+                  <div>
+                    <p style={{ fontSize:'.85rem', fontWeight:500, marginBottom:'.65rem' }}>Upload New Files</p>
+                    <FileUpload requestId={id} onUploaded={load}/>
+                  </div>
+                </div>
+              )}
+
+              {tab === 'voice' && (
+                <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
+                  <VoiceRecordingList requestId={id}/>
+                  <div>
+                    <p style={{ fontSize:'.85rem', fontWeight:500, marginBottom:'.65rem' }}>Record a Voice Message</p>
+                    <VoiceRecorder requestId={id} onSaved={load}/>
+                  </div>
                 </div>
               )}
             </div>
