@@ -1,44 +1,46 @@
-# Database Migrations
+# Database
 
-All migrations use plain SQL and are numbered sequentially. Run them in order against your Supabase PostgreSQL database.
+## schema.sql
 
-## Order
+One file contains the complete ResolveDesk database schema. Run it once against your Supabase PostgreSQL database.
 
-| File | Description |
-|---|---|
-| V1 | companies |
-| V2 | departments (without manager FK) |
-| V3 | profiles |
-| V4 | departments.manager_id FK (after profiles) |
-| V5 | user_departments |
-| V6 | invitations |
-| V7 | request_categories |
-| V8 | requests |
-| V9 | request_assignments |
-| V10 | request_comments |
-| V11 | request_history |
-| V12 | attachments |
-| V13 | voice_recordings |
-| V14 | sla_policies |
-| V15 | escalations |
-| V16 | notifications |
-| V17 | audit_logs |
-| V18 | blocker_impacts |
-| V19 | device_tokens |
-| V20 | seed default data |
+### What it creates
+
+| # | Table | Description |
+|---|---|---|
+| 1 | `companies` | Multi-company support |
+| 2 | `departments` | Company departments |
+| 3 | `profiles` | Employee accounts (linked to Firebase UID) |
+| 4 | `user_departments` | Profile ↔ Department mapping |
+| 5 | `invitations` | Invitation-only onboarding |
+| 6 | `request_categories` | Configurable request types |
+| 7 | `requests` | Core help desk requests |
+| 8 | `request_assignments` | Assignment history |
+| 9 | `request_comments` | Threaded comments and internal notes |
+| 10 | `request_history` | Activity timeline |
+| 11 | `attachments` | Firebase Storage file references |
+| 12 | `voice_recordings` | Audio uploads with transcription |
+| 13 | `sla_policies` | Configurable SLA per priority |
+| 14 | `escalations` | Request escalation records |
+| 15 | `notifications` | In-app notification history |
+| 16 | `audit_logs` | Admin audit trail |
+| 17 | `blocker_impacts` | Workplace blocker tracking |
+| 18 | `device_tokens` | Firebase FCM push tokens |
+| 19 | `roles` | Role reference/lookup table |
+
+### Enums created
+`user_role`, `invitation_status`, `priority_level`, `request_status`, `blocker_status`, `notification_type`
+
+### Seed data included
+- 1 default company
+- 5 departments (IT Support, HR, Finance, Operations, Administration)
+- 6 request categories
+- 4 SLA policies (one per priority level)
 
 ## How to Run
 
-1. Open your Supabase project → SQL Editor
-2. Run each file in order (V1 → V20)
-3. Or run all at once using the Supabase CLI:
+1. Open your **Supabase** project → **SQL Editor**
+2. Paste the entire contents of `schema.sql`
+3. Click **Run**
 
-```bash
-supabase db push
-```
-
-## Notes
-- All tables use UUID primary keys
-- `uuid-ossp` extension is enabled in V1
-- Custom ENUM types are created alongside their first table
-- V20 seeds one default company, SLA policies, departments and categories
+The script is idempotent-safe for a fresh database. For an existing database, check for conflicts before running.
