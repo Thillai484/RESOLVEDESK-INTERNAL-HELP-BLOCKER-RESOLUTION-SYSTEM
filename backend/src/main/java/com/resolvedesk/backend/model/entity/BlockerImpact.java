@@ -3,6 +3,8 @@ package com.resolvedesk.backend.model.entity;
 import com.resolvedesk.backend.model.enums.BlockerStatus;
 import com.resolvedesk.backend.model.enums.Priority;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -55,10 +57,12 @@ public class BlockerImpact {
     @JoinColumn(name = "responsible_owner_id")
     private Profile responsibleOwner;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Priority priority = Priority.MEDIUM;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BlockerStatus status = BlockerStatus.ACTIVE;

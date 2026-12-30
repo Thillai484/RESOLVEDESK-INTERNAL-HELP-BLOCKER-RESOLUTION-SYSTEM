@@ -82,6 +82,14 @@ public class BlockerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Blocker", id.toString()));
     }
 
+    public BlockerImpact getByIdForCompany(UUID id, Company company) {
+        BlockerImpact blocker = getById(id);
+        if (!blocker.getCompany().getId().equals(company.getId())) {
+            throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Blocker", id.toString());
+        }
+        return blocker;
+    }
+
     @Transactional
     public BlockerImpact updateStatus(UUID id, BlockerStatus newStatus, Profile actor) {
         BlockerImpact blocker = getById(id);

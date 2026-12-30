@@ -24,7 +24,7 @@ public class TranscriptionService {
     @Value("${smallestai.api-key:}")
     private String apiKey;
 
-    @Value("${smallestai.api-url:https://api.smallest.ai/v1}")
+    @Value("${smallestai.api-url:https://api.smallest.ai/waves/v1/stt/}")
     private String apiUrl;
 
     private final VoiceRecordingRepository voiceRecordingRepository;
@@ -56,24 +56,27 @@ public class TranscriptionService {
             headers.setBearerAuth(apiKey);
 
             Map<String, Object> body = Map.of(
-                "audio_url", audioUrl,
-                "language",  "en"
+                "url", audioUrl
             );
 
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
 
             @SuppressWarnings("unchecked")
             Map<String, Object> response = restTemplate.exchange(
-                    apiUrl + "/transcribe",
+                    apiUrl + "?model=pulse&language=en",
                     HttpMethod.POST,
                     entity,
                     Map.class
             ).getBody();
 
-            if (response != null && response.containsKey("text")) {
-                String transcription = (String) response.get("text");
-                fileService.saveTranscription(voiceRecordingId, transcription);
-                log.info("Transcription saved for {}", voiceRecordingId);
+            if (response != null) {
+                Object text = response.containsKey("transcription")
+                        ? response.get("transcription")
+                        : response.get("text");
+                if (text != null) {
+                    fileService.saveTranscription(voiceRecordingId, text.toString());
+                    log.info("Transcription saved for {}", voiceRecordingId);
+                }
             }
         } catch (Exception e) {
             log.error("Transcription failed for {}: {}", voiceRecordingId, e.getMessage());

@@ -20,31 +20,48 @@ public class InvitationService {
     private final InvitationRepository invitationRepository;
     private final DepartmentRepository departmentRepository;
     private final NotificationService notificationService;
+    private final EmailService emailService;
 
     public InvitationService(InvitationRepository invitationRepository,
                               DepartmentRepository departmentRepository,
-                              NotificationService notificationService) {
+                              NotificationService notificationService,
+                              EmailService emailService) {
         this.invitationRepository = invitationRepository;
         this.departmentRepository = departmentRepository;
         this.notificationService = notificationService;
+        this.emailService = emailService;
     }
 
     @Transactional
     public Invitation invite(Company company, Profile invitedBy, InviteEmployeeDto dto) {
-        if (invitationRepository.existsByEmailAndCompanyAndStatus(
-                dto.email(), company, InvitationStatus.PENDING)) {
-            throw new BadRequestException("A pending invitation already exists for " + dto.email());
+        // Administrators are created only via company registration — never by invitation.
+        if (dto.role() == com.resolvedesk.backend.model.enums.Role.ADMIN) {
+            throw new BadRequestException("Administrator accounts cannot be created via invitation");
         }
+        // A live (PENDING, non-expired) invitation blocks duplicates;
+        // FAILED / EXPIRED / REVOKED / ACCEPTED invitations may be re-issued.
+        invitationRepository.findFirstByEmailAndCompanyOrderByCreatedAtDesc(dto.email(), company)
+                .ifPresent(existing -> {
+                    boolean live = existing.getStatus() == InvitationStatus.PENDING
+                            && existing.getExpiresAt().isAfter(LocalDateTime.now());
+                    if (live) {
+                        throw new BadRequestException(
+                                "A pending invitation already exists for " + dto.email());
+                    }
+                });
 
         Department dept = null;
         if (dto.departmentId() != null) {
-            dept = departmentRepository.findById(dto.departmentId()).orElse(null);
+            dept = departmentRepository.findById(dto.departmentId())
+                    .filter(d -> d.getCompany().getId().equals(company.getId()))
+                    .orElseThrow(() -> new BadRequestException("Department not found in your company"));
         }
 
         Invitation invitation = Invitation.builder()
                 .company(company)
                 .email(dto.email())
                 .fullName(dto.fullName())
+                .phoneNumber(dto.phoneNumber())
                 .role(dto.role())
                 .department(dept)
                 .invitedBy(invitedBy)
@@ -53,7 +70,46 @@ public class InvitationService {
                 .expiresAt(LocalDateTime.now().plusDays(7))
                 .build();
 
-        return invitationRepository.save(invitation);
+        Invitation saved = invitationRepository.save(invitation);
+        return deliverInvitation(saved, company.getName());
+    }
+
+    /** Re-issue a fresh token and resend the invitation email. */
+    @Transactional
+    public Invitation resend(UUID invitationId, Company company) {
+        Invitation inv = invitationRepository.findById(invitationId)
+                .orElseThrow(() -> new com.resolvedesk.backend.exception.ResourceNotFoundException(
+                        "Invitation", invitationId.toString()));
+        if (!inv.getCompany().getId().equals(company.getId())) {
+            throw new com.resolvedesk.backend.exception.ResourceNotFoundException(
+                    "Invitation", invitationId.toString());
+        }
+        if (inv.getStatus() == InvitationStatus.ACCEPTED) {
+            throw new BadRequestException("Invitation has already been accepted");
+        }
+        if (inv.getStatus() == InvitationStatus.REVOKED) {
+            throw new BadRequestException("Invitation was revoked — create a new invitation instead");
+        }
+
+        inv.setToken(UUID.randomUUID().toString());
+        inv.setStatus(InvitationStatus.PENDING);
+        inv.setExpiresAt(LocalDateTime.now().plusDays(7));
+        inv.setAcceptedAt(null);
+        Invitation saved = invitationRepository.save(inv);
+        return deliverInvitation(saved, company.getName());
+    }
+
+    /** Sends the invitation email; marks FAILED honestly when delivery fails. */
+    private Invitation deliverInvitation(Invitation invitation, String companyName) {
+        try {
+            emailService.sendInvitation(
+                    invitation.getEmail(), invitation.getFullName(), invitation.getToken(),
+                    companyName, invitation.getRole().name(), invitation.getExpiresAt());
+        } catch (Exception e) {
+            invitation.setStatus(InvitationStatus.FAILED);
+            invitationRepository.save(invitation);
+        }
+        return invitation;
     }
 
     public Page<Invitation> getAll(Company company, Pageable pageable) {
@@ -61,10 +117,12 @@ public class InvitationService {
     }
 
     @Transactional
-    public void revoke(UUID invitationId) {
+    public void revoke(UUID invitationId, Company company) {
         invitationRepository.findById(invitationId).ifPresent(inv -> {
-            inv.setStatus(InvitationStatus.REVOKED);
-            invitationRepository.save(inv);
+            if (inv.getCompany().getId().equals(company.getId())) {
+                inv.setStatus(InvitationStatus.REVOKED);
+                invitationRepository.save(inv);
+            }
         });
     }
 }

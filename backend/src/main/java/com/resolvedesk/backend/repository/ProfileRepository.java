@@ -18,7 +18,12 @@ import java.util.UUID;
 public interface ProfileRepository extends JpaRepository<Profile, UUID> {
     Optional<Profile> findByFirebaseUid(String firebaseUid);
     Optional<Profile> findByEmail(String email);
+
+    @Query("SELECT p FROM Profile p WHERE LOWER(p.email) = LOWER(:email)")
+    Optional<Profile> findByEmailIgnoreCase(@Param("email") String email);
     List<Profile> findByCompanyAndRole(Company company, Role role);
+    List<Profile> findByCompanyAndRoleAndIsActive(Company company, Role role, boolean isActive);
+    boolean existsByCompanyAndRoleAndIsActiveTrue(Company company, Role role);
     List<Profile> findByCompanyAndIsActive(Company company, boolean isActive);
     Page<Profile> findByCompany(Company company, Pageable pageable);
     long countByCompanyAndIsActive(Company company, boolean isActive);

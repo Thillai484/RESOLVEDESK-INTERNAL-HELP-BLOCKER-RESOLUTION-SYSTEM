@@ -21,7 +21,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <firebase.admin.version>9.4.2</firebase.admin.version>
+        <firebase.admin.version>9.8.0</firebase.admin.version>
         <lombok.version>1.18.36</lombok.version>
     </properties>
 
@@ -48,6 +48,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Email (SMTP) for invitations and notifications -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
         <!-- PostgreSQL Driver (Supabase) -->

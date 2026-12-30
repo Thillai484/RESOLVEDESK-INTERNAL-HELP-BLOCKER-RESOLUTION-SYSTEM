@@ -3,10 +3,10 @@ import { adminApi } from '../../services/api'
 import { useToast } from '../../hooks/useToast'
 import ToastContainer from '../../components/common/Toast'
 import Pagination from '../../components/common/Pagination'
-import { Plus, Trash2, Mail } from 'lucide-react'
+import { Plus, Trash2, Mail, RefreshCw } from 'lucide-react'
 import { formatDateTime } from '../../utils/formatters'
 
-const ROLES = ['EMPLOYEE','SUPPORT_AGENT','MANAGER','ADMIN']
+const ROLES = ['EMPLOYEE','SUPPORT_AGENT','MANAGER']
 
 export default function InvitationsPage() {
   const { toasts, success, error: showError } = useToast()
@@ -18,6 +18,8 @@ export default function InvitationsPage() {
   const [showModal,   setShowModal]   = useState(false)
   const [form, setForm] = useState({ email:'', fullName:'', role:'EMPLOYEE', departmentId:'' })
   const [submitting, setSubmitting] = useState(false)
+  const [inviteLink, setInviteLink] = useState(null)
+  const [copied, setCopied] = useState(false)
 
   const load = (p = 0) => {
     setLoading(true)
@@ -35,13 +37,43 @@ export default function InvitationsPage() {
     if (!form.email.trim() || !form.fullName.trim()) { showError('Email and name are required'); return }
     setSubmitting(true)
     try {
-      await adminApi.invitations.invite({ ...form, departmentId: form.departmentId || null })
-      success(`Invitation sent to ${form.email}`)
+      const res = await adminApi.invitations.invite({ ...form, departmentId: form.departmentId || null })
+      if (res.data?.status === 'FAILED') {
+        showError(`Invitation saved but email delivery FAILED for ${form.email}. Use Resend or share the link manually.`)
+      } else {
+        success(`Invitation sent to ${form.email}`)
+      }
       setShowModal(false)
+      if (res.data?.token) {
+        setInviteLink(`${window.location.origin}/invite?token=${res.data.token}`)
+      }
       setForm({ email:'', fullName:'', role:'EMPLOYEE', departmentId:'' })
       load()
     } catch (err) { showError(err.response?.data?.message || 'Failed to send invitation') }
     finally { setSubmitting(false) }
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch { showError('Could not copy link') }
+  }
+
+  const resend = async (id, email) => {
+    try {
+      const res = await adminApi.invitations.resend(id)
+      if (res.data?.status === 'FAILED') {
+        showError(`Email delivery FAILED for ${email}. Check SMTP configuration or share the link manually.`)
+      } else {
+        success(`Invitation resent to ${email}`)
+      }
+      if (res.data?.token) {
+        setInviteLink(`${window.location.origin}/invite?token=${res.data.token}`)
+      }
+      load()
+    } catch (err) { showError(err.response?.data?.message || 'Failed to resend invitation') }
   }
 
   const revoke = async (id) => {
@@ -52,7 +84,7 @@ export default function InvitationsPage() {
     } catch { showError('Failed to revoke') }
   }
 
-  const STATUS_COLORS = { PENDING:'pill-new', ACCEPTED:'pill-resolved', EXPIRED:'pill-cancelled', REVOKED:'pill-cancelled' }
+  const STATUS_COLORS = { PENDING:'pill-new', ACCEPTED:'pill-resolved', EXPIRED:'pill-cancelled', REVOKED:'pill-cancelled', FAILED:'pill-cancelled' }
 
   return (
     <div className="page-container">
@@ -109,6 +141,32 @@ export default function InvitationsPage() {
         </div>
       )}
 
+      {/* Invite link modal */}
+      {inviteLink && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3 style={{ fontWeight:600 }}>Invitation Created</h3>
+              <button className="btn btn-ghost" style={{ padding:'.25rem' }} onClick={() => setInviteLink(null)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <p style={{ fontSize:'.85rem', color:'var(--color-text-muted)', marginBottom:'1rem' }}>
+                Share this link with the invitee. They must sign in with Google using the invited email address.
+              </p>
+              <div style={{ display:'flex', gap:'.5rem' }}>
+                <input className="form-input" readOnly value={inviteLink} onFocus={e => e.target.select()} style={{ fontSize:'.78rem' }}/>
+                <button className="btn btn-primary" onClick={copyLink} style={{ whiteSpace:'nowrap' }}>
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setInviteLink(null)}>Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="card" style={{ padding:0, overflow:'hidden' }}>
         {loading ? (
@@ -130,11 +188,20 @@ export default function InvitationsPage() {
                       <td><span className={`pill ${STATUS_COLORS[i.status] || ''}`}>{i.status}</span></td>
                       <td style={{ fontSize:'.8rem', color:'var(--color-text-muted)' }}>{formatDateTime(i.expiresAt)}</td>
                       <td>
-                        {i.status === 'PENDING' && (
-                          <button className="btn btn-ghost" style={{ padding:'.3rem .5rem', color:'var(--color-danger)' }} onClick={() => revoke(i.id)}>
-                            <Trash2 size={14}/>
-                          </button>
-                        )}
+                        <div style={{ display:'flex', gap:'.35rem', alignItems:'center' }}>
+                          {i.status !== 'ACCEPTED' && (
+                            <button className="btn btn-ghost" style={{ padding:'.3rem .5rem' }} title="Resend invitation"
+                                    onClick={() => resend(i.id, i.email)}>
+                              <RefreshCw size={14}/>
+                            </button>
+                          )}
+                          {(i.status === 'PENDING' || i.status === 'FAILED') && (
+                            <button className="btn btn-ghost" style={{ padding:'.3rem .5rem', color:'var(--color-danger)' }} title="Revoke"
+                                    onClick={() => revoke(i.id)}>
+                              <Trash2 size={14}/>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

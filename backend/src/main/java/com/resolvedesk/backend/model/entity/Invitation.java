@@ -3,6 +3,8 @@ package com.resolvedesk.backend.model.entity;
 import com.resolvedesk.backend.model.enums.InvitationStatus;
 import com.resolvedesk.backend.model.enums.Role;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.annotations.CreationTimestamp;
@@ -27,6 +29,10 @@ public class Invitation {
     @NotBlank @Column(name = "full_name", nullable = false)
     private String fullName;
 
+    @Column(name = "phone_number", length = 50)
+    private String phoneNumber;
+
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role = Role.EMPLOYEE;
@@ -42,6 +48,7 @@ public class Invitation {
     @Column(name = "token", unique = true, nullable = false)
     private String token;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private InvitationStatus status = InvitationStatus.PENDING;
@@ -61,6 +68,7 @@ public class Invitation {
     public Company getCompany() { return company; }
     public String getEmail() { return email; }
     public String getFullName() { return fullName; }
+    public String getPhoneNumber() { return phoneNumber; }
     public Role getRole() { return role; }
     public Department getDepartment() { return department; }
     public Profile getInvitedBy() { return invitedBy; }
@@ -72,6 +80,9 @@ public class Invitation {
 
     public void setId(UUID id) { this.id = id; }
     public void setStatus(InvitationStatus status) { this.status = status; }
+    public void setToken(String token) { this.token = token; }
+    public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
     public void setAcceptedAt(LocalDateTime acceptedAt) { this.acceptedAt = acceptedAt; }
 
     public static Builder builder() { return new Builder(); }
@@ -80,6 +91,7 @@ public class Invitation {
         public Builder company(Company v)          { i.company = v; return this; }
         public Builder email(String v)             { i.email = v; return this; }
         public Builder fullName(String v)          { i.fullName = v; return this; }
+        public Builder phoneNumber(String v)       { i.phoneNumber = v; return this; }
         public Builder role(Role v)                { i.role = v; return this; }
         public Builder department(Department v)    { i.department = v; return this; }
         public Builder invitedBy(Profile v)        { i.invitedBy = v; return this; }

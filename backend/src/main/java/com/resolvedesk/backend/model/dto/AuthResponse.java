@@ -11,5 +11,7 @@ public record AuthResponse(
         Role role,
         UUID companyId,
         String companyName,
-        boolean isActive
+        boolean isActive,
+        String phoneNumber,
+        String employeeId
 ) {}

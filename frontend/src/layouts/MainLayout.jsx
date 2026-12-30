@@ -1,12 +1,19 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Outlet } from 'react-router-dom'
 import Sidebar from '../components/layout/Sidebar'
 import Navbar  from '../components/layout/Navbar'
+import { useAuth } from '../context/AuthContext'
+import { initPushNotifications } from '../services/pushNotifications'
 import styles  from './MainLayout.module.css'
 
 export default function MainLayout() {
   const [collapsed,   setCollapsed]   = useState(false)
   const [mobileOpen,  setMobileOpen]  = useState(false)
+  const { isAuthenticated } = useAuth()
+
+  useEffect(() => {
+    if (isAuthenticated) initPushNotifications()
+  }, [isAuthenticated])
 
   return (
     <div className={styles.layout}>

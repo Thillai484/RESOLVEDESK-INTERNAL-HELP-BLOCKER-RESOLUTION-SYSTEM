@@ -48,12 +48,12 @@ public class FileController {
 
     @GetMapping("/attachments/request/{requestId}")
     public ResponseEntity<List<Attachment>> getAttachments(@PathVariable UUID requestId) {
-        return ResponseEntity.ok(fileService.getAttachmentsForRequest(requestId));
+        return ResponseEntity.ok(fileService.getAttachmentsForRequest(requestId, CurrentUser.get()));
     }
 
     @DeleteMapping("/attachments/{id}")
     public ResponseEntity<Void> deleteAttachment(@PathVariable UUID id) {
-        fileService.deleteAttachment(id);
+        fileService.deleteAttachment(id, CurrentUser.get());
         return ResponseEntity.noContent().build();
     }
 
@@ -81,6 +81,6 @@ public class FileController {
 
     @GetMapping("/voice/request/{requestId}")
     public ResponseEntity<List<VoiceRecording>> getVoiceRecordings(@PathVariable UUID requestId) {
-        return ResponseEntity.ok(fileService.getVoiceRecordingsForRequest(requestId));
+        return ResponseEntity.ok(fileService.getVoiceRecordingsForRequest(requestId, CurrentUser.get()));
     }
 }

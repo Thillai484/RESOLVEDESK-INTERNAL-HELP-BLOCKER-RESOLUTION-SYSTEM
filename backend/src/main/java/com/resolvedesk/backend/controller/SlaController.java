@@ -29,7 +29,7 @@ public class SlaController {
     /** Get SLA details for a specific request. */
     @GetMapping("/requests/{id}")
     public ResponseEntity<Map<String, Object>> getRequestSla(@PathVariable UUID id) {
-        Request request = requestService.getById(id);
+        Request request = requestService.getByIdFor(id, CurrentUser.get());
         return ResponseEntity.ok(slaService.getSlaDetails(request));
     }
 

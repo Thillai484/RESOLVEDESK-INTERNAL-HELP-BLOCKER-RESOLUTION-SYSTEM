@@ -10,6 +10,7 @@ import java.util.UUID;
 @Repository
 public interface CompanyRepository extends JpaRepository<Company, UUID> {
     Optional<Company> findByName(String name);
+    Optional<Company> findByNameIgnoreCase(String name);
     Optional<Company> findByDomain(String domain);
     boolean existsByName(String name);
 }

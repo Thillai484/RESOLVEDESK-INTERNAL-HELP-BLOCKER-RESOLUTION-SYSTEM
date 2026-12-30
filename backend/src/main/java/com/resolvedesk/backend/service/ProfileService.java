@@ -40,8 +40,11 @@ public class ProfileService {
     }
 
     @Transactional
-    public Profile update(UUID id, UpdateProfileDto dto) {
+    public Profile update(UUID id, UpdateProfileDto dto, Company actorCompany) {
         Profile profile = getById(id);
+        if (!profile.getCompany().getId().equals(actorCompany.getId())) {
+            throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Profile", id.toString());
+        }
         if (dto.fullName()    != null) profile.setFullName(dto.fullName());
         if (dto.phoneNumber() != null) profile.setPhoneNumber(dto.phoneNumber());
         if (dto.employeeId()  != null) profile.setEmployeeId(dto.employeeId());
@@ -51,8 +54,11 @@ public class ProfileService {
     }
 
     @Transactional
-    public Profile toggleActive(UUID id) {
+    public Profile toggleActive(UUID id, Company actorCompany) {
         Profile profile = getById(id);
+        if (!profile.getCompany().getId().equals(actorCompany.getId())) {
+            throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Profile", id.toString());
+        }
         profile.setIsActive(!profile.getIsActive());
         return profileRepository.save(profile);
     }

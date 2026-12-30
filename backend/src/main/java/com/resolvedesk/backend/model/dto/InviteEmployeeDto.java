@@ -9,6 +9,7 @@ import java.util.UUID;
 public record InviteEmployeeDto(
         @Email @NotBlank String email,
         @NotBlank String fullName,
+        String phoneNumber,
         @NotNull Role role,
         UUID departmentId
 ) {}

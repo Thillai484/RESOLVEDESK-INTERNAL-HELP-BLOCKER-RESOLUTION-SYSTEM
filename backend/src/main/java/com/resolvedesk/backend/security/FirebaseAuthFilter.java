@@ -56,7 +56,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             // (handles profiles created before first Google login)
             Optional<Profile> profileOpt = profileRepository.findByFirebaseUid(firebaseUid);
             if (profileOpt.isEmpty() && email != null) {
-                profileOpt = profileRepository.findByEmail(email);
+                profileOpt = profileRepository.findByEmailIgnoreCase(email);
                 // Persist the Firebase UID now that we know it
                 profileOpt.ifPresent(p -> {
                     if (p.getFirebaseUid() == null) {
@@ -71,6 +71,9 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             }
 
             if (profileOpt.isEmpty() || !profileOpt.get().getIsActive()) {
+                log.warn("Access denied for Firebase user. uid={}, email={}, profileFound={}, active={}",
+                        firebaseUid, email, profileOpt.isPresent(),
+                        profileOpt.map(Profile::getIsActive).orElse(null));
                 response.sendError(HttpServletResponse.SC_FORBIDDEN,
                         "No active account found. Please contact your administrator.");
                 return;

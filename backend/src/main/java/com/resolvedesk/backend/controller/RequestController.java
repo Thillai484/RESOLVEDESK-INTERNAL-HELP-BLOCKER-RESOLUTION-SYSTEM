@@ -46,25 +46,14 @@ public class RequestController {
 
         var profile  = CurrentUser.get();
         var pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<Request> result;
-
-        if (search != null && !search.isBlank()) {
-            result = requestService.search(profile.getCompany(), search, pageable);
-        } else if (status != null || priority != null || departmentId != null) {
-            result = requestService.filter(profile.getCompany(), status, priority, departmentId, pageable);
-        } else {
-            result = switch (profile.getRole()) {
-                case EMPLOYEE      -> requestService.getForEmployee(profile, pageable);
-                case SUPPORT_AGENT -> requestService.getForAgent(profile, pageable);
-                default            -> requestService.getAll(profile.getCompany(), pageable);
-            };
-        }
+        Page<Request> result = requestService.listFor(
+                profile, status, priority, departmentId, search, pageable);
         return ResponseEntity.ok(result);
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Request> getById(@PathVariable UUID id) {
-        return ResponseEntity.ok(requestService.getById(id));
+        return ResponseEntity.ok(requestService.getByIdFor(id, CurrentUser.get()));
     }
 
     @PatchMapping("/{id}/status")
@@ -93,6 +82,6 @@ public class RequestController {
 
     @GetMapping("/{id}/timeline")
     public ResponseEntity<List<RequestHistory>> getTimeline(@PathVariable UUID id) {
-        return ResponseEntity.ok(requestService.getTimeline(id));
+        return ResponseEntity.ok(requestService.getTimeline(id, CurrentUser.get()));
     }
 }

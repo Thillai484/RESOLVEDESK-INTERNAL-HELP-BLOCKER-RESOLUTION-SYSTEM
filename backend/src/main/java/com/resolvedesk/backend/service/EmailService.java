@@ -1,0 +1,122 @@
+package com.resolvedesk.backend.service;
+
+import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+@Service
+public class EmailService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a");
+
+    private final JavaMailSender mailSender;
+
+    @Value("${spring.mail.host:}")
+    private String smtpHost;
+
+    @Value("${app.mail-from:${spring.mail.username:}}")
+    private String fromAddress;
+
+    @Value("${app.base-url:http://localhost:5173}")
+    private String appBaseUrl;
+
+    public EmailService(JavaMailSender mailSender) {
+        this.mailSender = mailSender;
+    }
+
+    public boolean isConfigured() {
+        return smtpHost != null && !smtpHost.isBlank()
+                && fromAddress != null && !fromAddress.isBlank();
+    }
+
+    /**
+     * Sends an invitation email. Returns true on success.
+     * Throws RuntimeException when SMTP is not configured or delivery fails —
+     * callers must NOT pretend the email was sent.
+     */
+    public boolean sendInvitation(String toEmail, String fullName, String token,
+                                  String companyName, String roleName,
+                                  LocalDateTime expiresAt) {
+        if (!isConfigured()) {
+            throw new IllegalStateException(
+                    "Email service is not configured (SMTP_HOST / SMTP_USERNAME missing)");
+        }
+
+        String link = appBaseUrl.replaceAll("/+$", "") + "/invite?token=" + token;
+        String roleLabel = roleName.replace('_', ' ');
+        String expiry = expiresAt.format(FMT);
+
+        String text =
+                "Hi " + fullName + ",\n\n" +
+                "You have been invited to join " + companyName + " on ResolveDesk as " +
+                roleLabel + ".\n\n" +
+                "Accept your invitation here:\n" + link + "\n\n" +
+                "Invitation code: " + token + "\n" +
+                "This invitation expires on " + expiry + " and can only be used with this " +
+                "email address (" + toEmail + ").\n\n" +
+                "If you were not expecting this invitation, you can ignore this email.\n\n" +
+                "— ResolveDesk";
+
+        String html = """
+                <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;background:#ffffff">
+                  <div style="background:#0B1B33;padding:24px 32px;border-radius:12px 12px 0 0">
+                    <span style="color:#C9A227;font-size:22px;font-weight:800">ResolveDesk</span>
+                  </div>
+                  <div style="padding:32px;border:1px solid #E5E7EB;border-top:none;border-radius:0 0 12px 12px">
+                    <h2 style="color:#0B1B33;margin:0 0 8px">You're invited, %s</h2>
+                    <p style="color:#4B5563;font-size:14px;line-height:1.6;margin:0 0 20px">
+                      <strong>%s</strong> has invited you to join
+                      <strong>%s</strong> on ResolveDesk as
+                      <strong>%s</strong>.
+                    </p>
+                    <div style="background:#F8F6EF;border:1px solid #E8D9B0;border-radius:8px;padding:16px;margin-bottom:20px;text-align:center">
+                      <div style="font-size:11px;color:#8A7A4F;text-transform:uppercase;letter-spacing:1px">Invitation Code</div>
+                      <div style="font-family:monospace;font-size:18px;font-weight:700;color:#0B1B33;letter-spacing:2px;margin-top:4px">%s</div>
+                    </div>
+                    <div style="text-align:center;margin-bottom:20px">
+                      <a href="%s" style="display:inline-block;background:#C9A227;color:#0B1B33;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px">Accept Invitation</a>
+                    </div>
+                    <p style="color:#6B7280;font-size:12px;line-height:1.6">
+                      This invitation expires on <strong>%s</strong> and can only be used with this
+                      email address. If the button doesn't work, copy this link:<br/>
+                      <a href="%s" style="color:#0B1B33;word-break:break-all">%s</a>
+                    </p>
+                    <p style="color:#9CA3AF;font-size:11px;margin-top:24px">
+                      If you weren't expecting this invitation, you can safely ignore this email.
+                    </p>
+                  </div>
+                </div>
+                """.formatted(
+                escapeHtml(fullName), escapeHtml(companyName), escapeHtml(companyName),
+                escapeHtml(roleLabel), escapeHtml(token), link, expiry, link, link);
+
+        try {
+            MimeMessage mime = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mime, "UTF-8");
+            helper.setFrom(fromAddress);
+            helper.setTo(toEmail);
+            helper.setSubject("You're invited to join " + companyName + " on ResolveDesk");
+            helper.setText(text, html);
+            mailSender.send(mime);
+            log.info("Invitation email sent to {}", toEmail);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to send invitation email to {}: {}", toEmail, e.getMessage());
+            throw new RuntimeException("Email delivery failed: " + e.getMessage(), e);
+        }
+    }
+
+    private static String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;");
+    }
+}

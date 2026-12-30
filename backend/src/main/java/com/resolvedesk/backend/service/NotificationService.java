@@ -84,8 +84,12 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markRead(UUID notificationId) {
+    public void markRead(UUID notificationId, Profile profile) {
         notificationRepository.findById(notificationId).ifPresent(n -> {
+            if (!n.getRecipient().getId().equals(profile.getId())) {
+                throw new com.resolvedesk.backend.exception.ResourceNotFoundException(
+                        "Notification", notificationId.toString());
+            }
             n.setIsRead(true);
             n.setReadAt(LocalDateTime.now());
             notificationRepository.save(n);
@@ -95,7 +99,11 @@ public class NotificationService {
     @Transactional
     public void registerToken(Profile profile, String fcmToken, String deviceType) {
         deviceTokenRepository.findByFcmToken(fcmToken).ifPresentOrElse(
-                dt -> { dt.setIsActive(true); deviceTokenRepository.save(dt); },
+                dt -> {
+                    dt.setProfile(profile);
+                    dt.setIsActive(true);
+                    deviceTokenRepository.save(dt);
+                },
                 () -> deviceTokenRepository.save(DeviceToken.builder()
                         .profile(profile).fcmToken(fcmToken).deviceType(deviceType).isActive(true).build())
         );

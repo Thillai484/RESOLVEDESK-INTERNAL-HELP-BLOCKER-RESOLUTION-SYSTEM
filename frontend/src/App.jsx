@@ -4,6 +4,7 @@ import { ThemeProvider }         from './context/ThemeContext'
 import MainLayout      from './layouts/MainLayout'
 import LoginPage       from './pages/auth/LoginPage'
 import InvitePage      from './pages/auth/InvitePage'
+import AdminRegisterPage from './pages/auth/AdminRegisterPage'
 import DashboardPage   from './pages/dashboard/DashboardPage'
 import RequestsPage    from './pages/requests/RequestsPage'
 import RequestDetail   from './pages/requests/RequestDetail'
@@ -38,6 +39,7 @@ function AppRoutes() {
       {/* Public */}
       <Route path="/login"  element={!isAuthenticated ? <LoginPage/>  : <Navigate to="/dashboard" replace/>}/>
       <Route path="/invite" element={<InvitePage/>}/>
+      <Route path="/register/admin" element={!isAuthenticated ? <AdminRegisterPage/> : <Navigate to="/dashboard" replace/>}/>
 
       {/* Protected */}
       <Route element={<ProtectedRoute><MainLayout/></ProtectedRoute>}>

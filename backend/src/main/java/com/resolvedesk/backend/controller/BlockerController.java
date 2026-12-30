@@ -42,10 +42,11 @@ public class BlockerController {
 
     @GetMapping("/{id}")
     public ResponseEntity<BlockerImpact> getById(@PathVariable UUID id) {
-        return ResponseEntity.ok(blockerService.getById(id));
+        return ResponseEntity.ok(blockerService.getByIdForCompany(id, CurrentUser.get().getCompany()));
     }
 
     @PatchMapping("/{id}/status")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
                                                        @RequestBody Map<String, String> body) {
         BlockerStatus status = BlockerStatus.valueOf(body.get("status"));

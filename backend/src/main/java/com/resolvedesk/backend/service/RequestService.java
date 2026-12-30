@@ -7,7 +7,9 @@ import com.resolvedesk.backend.model.entity.*;
 import com.resolvedesk.backend.model.enums.NotificationType;
 import com.resolvedesk.backend.model.enums.Priority;
 import com.resolvedesk.backend.model.enums.RequestStatus;
+import com.resolvedesk.backend.model.enums.Role;
 import com.resolvedesk.backend.repository.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -101,6 +103,7 @@ public class RequestService {
         Request request = getById(requestId);
         RequestStatus current = request.getStatus();
         RequestStatus next = dto.status();
+        assertCanMutateStatus(request, actor, next);
 
         // Skip ESCALATED_STATUS_PLACEHOLDER validation
         if (!isValidTransition(current, next)) {
@@ -135,8 +138,21 @@ public class RequestService {
     @Transactional
     public Request assign(UUID requestId, Profile assigner, AssignRequestDto dto) {
         Request request = getById(requestId);
+        assertSameCompany(request, assigner);
         Profile agent = profileRepository.findById(dto.agentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", dto.agentId().toString()));
+        boolean selfAssign = assigner.getRole() == Role.SUPPORT_AGENT
+                && agent.getId().equals(assigner.getId());
+        if (!selfAssign && assigner.getRole() != Role.ADMIN && assigner.getRole() != Role.MANAGER) {
+            throw new AccessDeniedException("Only managers and administrators can assign requests");
+        }
+        if (selfAssign && request.getAssignedTo() != null) {
+            throw new BadRequestException("Request is already assigned");
+        }
+        if (agent.getRole() != Role.SUPPORT_AGENT || !agent.getIsActive()
+                || !agent.getCompany().getId().equals(assigner.getCompany().getId())) {
+            throw new BadRequestException("Assignee must be an active support agent in your company");
+        }
 
         // Deactivate previous assignment
         List<RequestAssignment> prev = assignmentRepository.findByRequestAndIsCurrent(request, true);
@@ -164,6 +180,10 @@ public class RequestService {
     @Transactional
     public RequestComment addComment(UUID requestId, Profile author, AddCommentDto dto) {
         Request request = getById(requestId);
+        assertCanView(request, author);
+        if (dto.isInternal() && author.getRole() == Role.EMPLOYEE) {
+            throw new AccessDeniedException("Only support staff can add internal notes");
+        }
 
         RequestComment parent = null;
         if (dto.parentCommentId() != null) {
@@ -195,6 +215,76 @@ public class RequestService {
                 .orElseThrow(() -> new ResourceNotFoundException("Request", id.toString()));
     }
 
+    public Request getByIdFor(UUID id, Profile viewer) {
+        Request request = getById(id);
+        assertCanView(request, viewer);
+        return request;
+    }
+
+    /** Role-scoped, filter-aware request listing. */
+    public Page<Request> listFor(Profile profile, RequestStatus status, Priority priority,
+                                 UUID deptId, String search, Pageable pageable) {
+        UUID employeeId = profile.getRole() == Role.EMPLOYEE ? profile.getId() : null;
+        UUID agentId    = profile.getRole() == Role.SUPPORT_AGENT ? profile.getId() : null;
+        if (search != null && !search.isBlank()) {
+            return requestRepository.searchVisible(profile.getCompany(), search,
+                    employeeId, agentId, pageable);
+        }
+        return requestRepository.listVisible(profile.getCompany(), employeeId, agentId,
+                status, priority, deptId, pageable);
+    }
+
+    /**
+     * Visibility rules:
+     *  - EMPLOYEE: only requests they created
+     *  - SUPPORT_AGENT: unassigned requests or requests assigned to them
+     *  - MANAGER / ADMIN: all requests in their company
+     * Cross-company access is always denied.
+     */
+    public void assertCanView(Request request, Profile viewer) {
+        assertSameCompany(request, viewer);
+        switch (viewer.getRole()) {
+            case EMPLOYEE -> {
+                if (!request.getCreatedBy().getId().equals(viewer.getId())) {
+                    throw new AccessDeniedException("You can only view your own requests");
+                }
+            }
+            case SUPPORT_AGENT -> {
+                Profile assignee = request.getAssignedTo();
+                if (assignee != null && !assignee.getId().equals(viewer.getId())) {
+                    throw new AccessDeniedException("This request is assigned to another agent");
+                }
+            }
+            default -> { /* MANAGER, ADMIN: company-wide */ }
+        }
+    }
+
+    private void assertSameCompany(Request request, Profile actor) {
+        if (!request.getCompany().getId().equals(actor.getCompany().getId())) {
+            throw new AccessDeniedException("Access denied");
+        }
+    }
+
+    private void assertCanMutateStatus(Request request, Profile actor, RequestStatus next) {
+        assertCanView(request, actor);
+        if (actor.getRole() == Role.EMPLOYEE) {
+            // Employees may only reopen a resolved request they own
+            boolean reopenOwn = request.getStatus() == RequestStatus.RESOLVED
+                    && next == RequestStatus.REOPENED
+                    && request.getCreatedBy().getId().equals(actor.getId());
+            if (!reopenOwn) {
+                throw new AccessDeniedException("Employees cannot change request status");
+            }
+            return;
+        }
+        if (actor.getRole() == Role.SUPPORT_AGENT) {
+            Profile assignee = request.getAssignedTo();
+            if (assignee == null || !assignee.getId().equals(actor.getId())) {
+                throw new AccessDeniedException("Only the assigned agent can update this request");
+            }
+        }
+    }
+
     public Page<Request> getForEmployee(Profile employee, Pageable pageable) {
         return requestRepository.findByCreatedBy(employee, pageable);
     }
@@ -216,7 +306,7 @@ public class RequestService {
     }
 
     public List<RequestComment> getComments(UUID requestId, Profile viewer) {
-        Request request = getById(requestId);
+        Request request = getByIdFor(requestId, viewer);
         // Employees cannot see internal notes
         boolean canSeeInternal = viewer.getRole().name().equals("SUPPORT_AGENT") ||
                 viewer.getRole().name().equals("MANAGER") ||
@@ -226,8 +316,8 @@ public class RequestService {
                 : commentRepository.findByRequestAndIsInternalOrderByCreatedAtAsc(request, false);
     }
 
-    public List<RequestHistory> getTimeline(UUID requestId) {
-        return historyRepository.findByRequestOrderByCreatedAtAsc(getById(requestId));
+    public List<RequestHistory> getTimeline(UUID requestId, Profile viewer) {
+        return historyRepository.findByRequestOrderByCreatedAtAsc(getByIdFor(requestId, viewer));
     }
 
     private boolean isValidTransition(RequestStatus from, RequestStatus to) {

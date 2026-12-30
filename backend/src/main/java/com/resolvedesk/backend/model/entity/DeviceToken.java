@@ -44,6 +44,7 @@ public class DeviceToken {
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 
     public void setId(UUID id) { this.id = id; }
+    public void setProfile(Profile profile) { this.profile = profile; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public static Builder builder() { return new Builder(); }

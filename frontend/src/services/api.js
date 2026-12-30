@@ -33,8 +33,11 @@ api.interceptors.response.use(
 // ── Auth ─────────────────────────────────────────────────────────────────────
 export const authApi = {
   verify:   (idToken) => api.post('/auth/verify', { idToken }),
-  register: (idToken, invitationToken) => api.post('/auth/register', { idToken, invitationToken }),
+  register: (data) => api.post('/auth/register', data),
+  registerCompany: (data) => api.post('/auth/register-company', data),
+  invitationInfo: (token) => api.get(`/auth/invitation/${token}`),
   me:       () => api.get('/auth/me'),
+  updateProfile: (data) => api.patch('/auth/profile', data),
 }
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
@@ -52,6 +55,11 @@ export const requestsApi = {
   addComment:    (id, data)         => api.post(`/requests/${id}/comments`, data),
   getComments:   (id)               => api.get(`/requests/${id}/comments`),
   getTimeline:   (id)               => api.get(`/requests/${id}/timeline`),
+}
+
+// ── Directory (any authenticated user) ────────────────────────────────────────
+export const directoryApi = {
+  agents: () => api.get('/directory/agents'),
 }
 
 // ── Categories ────────────────────────────────────────────────────────────────
@@ -83,6 +91,7 @@ export const adminApi = {
     list:   (params) => api.get('/admin/invitations', { params }),
     invite: (data)   => api.post('/admin/invitations', data),
     revoke: (id)     => api.delete(`/admin/invitations/${id}`),
+    resend: (id)     => api.post(`/admin/invitations/${id}/resend`),
   },
   employees: {
     list:         (params) => api.get('/admin/employees', { params }),

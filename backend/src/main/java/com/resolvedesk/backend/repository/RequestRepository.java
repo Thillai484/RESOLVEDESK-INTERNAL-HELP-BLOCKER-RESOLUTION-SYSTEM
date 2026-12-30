@@ -86,6 +86,37 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
     @Query("SELECT DATE(r.createdAt), COUNT(r) FROM Request r WHERE r.company = :company AND r.createdAt >= :from GROUP BY DATE(r.createdAt) ORDER BY DATE(r.createdAt)")
     List<Object[]> countDailyByCompany(@Param("company") Company company, @Param("from") LocalDateTime from);
 
+    // Role-scoped listing: employeeId set → own requests only;
+    // agentId set → requests assigned to agent or unassigned;
+    // both null → all company requests (MANAGER/ADMIN).
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND " +
+           "((:employeeId IS NOT NULL AND r.createdBy.id = :employeeId) OR " +
+           " (:agentId IS NOT NULL AND (r.assignedTo.id = :agentId OR r.assignedTo IS NULL)) OR " +
+           " (:employeeId IS NULL AND :agentId IS NULL)) AND " +
+           "(:status IS NULL OR r.status = :status) AND " +
+           "(:priority IS NULL OR r.priority = :priority) AND " +
+           "(:deptId IS NULL OR r.department.id = :deptId)")
+    Page<Request> listVisible(@Param("company") Company company,
+                              @Param("employeeId") UUID employeeId,
+                              @Param("agentId") UUID agentId,
+                              @Param("status") RequestStatus status,
+                              @Param("priority") Priority priority,
+                              @Param("deptId") UUID deptId,
+                              Pageable pageable);
+
+    @Query("SELECT r FROM Request r WHERE r.company = :company AND " +
+           "((:employeeId IS NOT NULL AND r.createdBy.id = :employeeId) OR " +
+           " (:agentId IS NOT NULL AND (r.assignedTo.id = :agentId OR r.assignedTo IS NULL)) OR " +
+           " (:employeeId IS NULL AND :agentId IS NULL)) AND " +
+           "(LOWER(r.title) LIKE LOWER(CONCAT('%',:q,'%')) OR " +
+           " LOWER(r.description) LIKE LOWER(CONCAT('%',:q,'%')) OR " +
+           " r.requestNumber LIKE CONCAT('%',:q,'%'))")
+    Page<Request> searchVisible(@Param("company") Company company,
+                                @Param("q") String query,
+                                @Param("employeeId") UUID employeeId,
+                                @Param("agentId") UUID agentId,
+                                Pageable pageable);
+
     @Query("SELECT r FROM Request r WHERE r.requestNumber LIKE :prefix ORDER BY r.requestNumber DESC")
     List<Request> findLatestByPrefix(@Param("prefix") String prefix, Pageable pageable);
 }

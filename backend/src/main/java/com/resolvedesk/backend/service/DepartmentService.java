@@ -34,9 +34,22 @@ public class DepartmentService {
         return departmentRepository.findByCompany(company);
     }
 
-    public Department getById(UUID id) {
-        return departmentRepository.findById(id)
+    public Department getById(UUID id, Company company) {
+        Department dept = departmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Department", id.toString()));
+        if (!dept.getCompany().getId().equals(company.getId())) {
+            throw new ResourceNotFoundException("Department", id.toString());
+        }
+        return dept;
+    }
+
+    private Profile findManagerInCompany(UUID managerId, Company company) {
+        Profile manager = profileRepository.findById(managerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Profile", managerId.toString()));
+        if (!manager.getCompany().getId().equals(company.getId())) {
+            throw new BadRequestException("Manager must belong to your company");
+        }
+        return manager;
     }
 
     @Transactional
@@ -46,8 +59,7 @@ public class DepartmentService {
         }
         Profile manager = null;
         if (dto.managerId() != null) {
-            manager = profileRepository.findById(dto.managerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Profile", dto.managerId().toString()));
+            manager = findManagerInCompany(dto.managerId(), company);
         }
         Department dept = Department.builder()
                 .company(company)
@@ -60,21 +72,19 @@ public class DepartmentService {
     }
 
     @Transactional
-    public Department update(UUID id, CreateDepartmentDto dto) {
-        Department dept = getById(id);
+    public Department update(UUID id, Company company, CreateDepartmentDto dto) {
+        Department dept = getById(id, company);
         dept.setName(dto.name());
         dept.setDescription(dto.description());
         if (dto.managerId() != null) {
-            Profile manager = profileRepository.findById(dto.managerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Profile", dto.managerId().toString()));
-            dept.setManager(manager);
+            dept.setManager(findManagerInCompany(dto.managerId(), company));
         }
         return departmentRepository.save(dept);
     }
 
     @Transactional
-    public void deactivate(UUID id) {
-        Department dept = getById(id);
+    public void deactivate(UUID id, Company company) {
+        Department dept = getById(id, company);
         dept.setIsActive(false);
         departmentRepository.save(dept);
     }

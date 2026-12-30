@@ -1,8 +1,11 @@
 package com.resolvedesk.backend.controller;
 
 import com.resolvedesk.backend.model.dto.AuthResponse;
-import com.resolvedesk.backend.security.CurrentUser;
+import com.resolvedesk.backend.model.dto.RegisterCompanyDto;
+import com.resolvedesk.backend.model.dto.RegisterInvitationDto;
+import com.resolvedesk.backend.model.dto.UpdateProfileDto;
 import com.resolvedesk.backend.service.AuthService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,22 +29,33 @@ public class AuthController {
     }
 
     // Called when a new user registers via invitation link
+    // Supports Google (idToken) or email/password registration
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@RequestBody Map<String, String> body) {
-        String idToken         = body.get("idToken");
-        String invitationToken = body.get("invitationToken");
-        return ResponseEntity.ok(authService.registerWithInvitation(idToken, invitationToken));
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterInvitationDto dto) {
+        return ResponseEntity.ok(authService.registerWithInvitation(dto));
+    }
+
+    // Public invite details for the acceptance page (safe fields only)
+    @GetMapping("/invitation/{token}")
+    public ResponseEntity<Map<String, Object>> invitationInfo(@PathVariable String token) {
+        return ResponseEntity.ok(authService.getInvitationInfo(token));
+    }
+
+    // Company administrator self-registration (email/password or Google)
+    @PostMapping("/register-company")
+    public ResponseEntity<AuthResponse> registerCompany(@Valid @RequestBody RegisterCompanyDto dto) {
+        return ResponseEntity.ok(authService.registerCompany(dto));
+    }
+
+    /** Update own profile (name, phone). Role/status changes are admin-only. */
+    @org.springframework.web.bind.annotation.PatchMapping("/profile")
+    public ResponseEntity<AuthResponse> updateProfile(@RequestBody UpdateProfileDto dto) {
+        return ResponseEntity.ok(authService.updateOwnProfile(dto));
     }
 
     // Returns the currently authenticated user's profile
     @GetMapping("/me")
     public ResponseEntity<AuthResponse> me() {
-        var profile = CurrentUser.get();
-        return ResponseEntity.ok(new AuthResponse(
-                profile.getId(), profile.getEmail(), profile.getFullName(),
-                profile.getAvatarUrl(), profile.getRole(),
-                profile.getCompany().getId(), profile.getCompany().getName(),
-                profile.getIsActive()
-        ));
+        return ResponseEntity.ok(authService.getCurrentProfile());
     }
 }

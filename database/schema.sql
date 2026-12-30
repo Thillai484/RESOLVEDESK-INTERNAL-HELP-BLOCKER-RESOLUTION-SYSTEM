@@ -11,20 +11,14 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- ENUMS
 -- =============================================================================
 
-CREATE TYPE user_role         AS ENUM ('EMPLOYEE', 'SUPPORT_AGENT', 'MANAGER', 'ADMIN');
-CREATE TYPE invitation_status AS ENUM ('PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED');
-CREATE TYPE priority_level    AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL');
-CREATE TYPE request_status    AS ENUM (
-    'NEW', 'ASSIGNED', 'IN_PROGRESS',
-    'WAITING_FOR_EMPLOYEE', 'RESOLVED',
-    'CLOSED', 'REOPENED', 'CANCELLED'
-);
-CREATE TYPE blocker_status    AS ENUM ('ACTIVE', 'MITIGATED', 'RESOLVED', 'ESCALATED');
-CREATE TYPE notification_type AS ENUM (
-    'REQUEST_CREATED', 'REQUEST_ASSIGNED', 'STATUS_CHANGED',
-    'COMMENT_ADDED', 'REQUEST_RESOLVED', 'REQUEST_REOPENED',
-    'BLOCKER_ESCALATED', 'SLA_WARNING', 'SLA_BREACHED', 'INVITATION_SENT'
-);
+-- Enums are stored as VARCHAR columns (Hibernate EnumType.STRING).
+-- Allowed values are enforced by the application layer.
+-- user_role:         EMPLOYEE, SUPPORT_AGENT, MANAGER, ADMIN
+-- invitation_status: PENDING, ACCEPTED, EXPIRED, REVOKED, FAILED
+-- priority_level:    LOW, MEDIUM, HIGH, CRITICAL
+-- request_status:    NEW, ASSIGNED, IN_PROGRESS, WAITING_FOR_EMPLOYEE,
+--                    RESOLVED, CLOSED, REOPENED, CANCELLED
+-- blocker_status:    ACTIVE, MITIGATED, RESOLVED, ESCALATED
 
 
 -- =============================================================================
@@ -76,7 +70,7 @@ CREATE TABLE profiles (
     avatar_url    TEXT,
     phone_number  VARCHAR(50),
     employee_id   VARCHAR(100),
-    role          user_role    NOT NULL DEFAULT 'EMPLOYEE',
+    role          VARCHAR(50)    NOT NULL DEFAULT 'EMPLOYEE',
     is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
     last_login_at TIMESTAMP,
     created_at    TIMESTAMP    NOT NULL DEFAULT NOW(),
@@ -87,6 +81,10 @@ CREATE INDEX idx_profiles_company  ON profiles(company_id);
 CREATE INDEX idx_profiles_email    ON profiles(email);
 CREATE INDEX idx_profiles_firebase ON profiles(firebase_uid);
 CREATE INDEX idx_profiles_role     ON profiles(role);
+-- Business rule: exactly one ACTIVE System Administrator per company.
+-- Prevents simultaneous admin registrations from creating duplicates.
+CREATE UNIQUE INDEX profiles_one_active_admin_per_company
+    ON profiles(company_id) WHERE role = 'ADMIN' AND is_active;
 
 
 -- Add manager_id FK now that profiles exists
@@ -121,11 +119,12 @@ CREATE TABLE invitations (
     company_id    UUID              NOT NULL REFERENCES companies(id)   ON DELETE CASCADE,
     email         VARCHAR(255)      NOT NULL,
     full_name     VARCHAR(255)      NOT NULL,
-    role          user_role         NOT NULL DEFAULT 'EMPLOYEE',
+    phone_number  VARCHAR(50),
+    role          VARCHAR(50)         NOT NULL DEFAULT 'EMPLOYEE',
     department_id UUID              REFERENCES departments(id) ON DELETE SET NULL,
     invited_by    UUID              NOT NULL REFERENCES profiles(id)    ON DELETE CASCADE,
     token         VARCHAR(512)      NOT NULL UNIQUE,
-    status        invitation_status NOT NULL DEFAULT 'PENDING',
+    status        VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     expires_at    TIMESTAMP         NOT NULL,
     accepted_at   TIMESTAMP,
     created_at    TIMESTAMP         NOT NULL DEFAULT NOW()
@@ -166,8 +165,8 @@ CREATE TABLE requests (
     description    TEXT,
     department_id  UUID           NOT NULL REFERENCES departments(id),
     category_id    UUID           REFERENCES request_categories(id)          ON DELETE SET NULL,
-    priority       priority_level NOT NULL DEFAULT 'MEDIUM',
-    status         request_status NOT NULL DEFAULT 'NEW',
+    priority       VARCHAR(20) NOT NULL DEFAULT 'MEDIUM',
+    status         VARCHAR(30) NOT NULL DEFAULT 'NEW',
     created_by     UUID           NOT NULL REFERENCES profiles(id),
     assigned_to    UUID           REFERENCES profiles(id)                    ON DELETE SET NULL,
     due_date       TIMESTAMP,
@@ -290,7 +289,7 @@ CREATE TABLE sla_policies (
     id                    UUID           PRIMARY KEY DEFAULT uuid_generate_v4(),
     company_id            UUID           NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
     name                  VARCHAR(255)   NOT NULL,
-    priority              priority_level NOT NULL,
+    priority              VARCHAR(20) NOT NULL,
     response_time_hours   INTEGER        NOT NULL,
     resolution_time_hours INTEGER        NOT NULL,
     working_hours_only    BOOLEAN        NOT NULL DEFAULT TRUE,
@@ -330,7 +329,7 @@ CREATE INDEX idx_escalations_to      ON escalations(escalated_to);
 CREATE TABLE notifications (
     id             UUID              PRIMARY KEY DEFAULT uuid_generate_v4(),
     recipient_id   UUID              NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    type           notification_type NOT NULL,
+    type           VARCHAR(40) NOT NULL,
     title          VARCHAR(500)      NOT NULL,
     message        TEXT,
     reference_id   UUID,
@@ -383,8 +382,8 @@ CREATE TABLE blocker_impacts (
     start_date               DATE,
     duration_days            INTEGER,
     responsible_owner_id     UUID           REFERENCES profiles(id)             ON DELETE SET NULL,
-    priority                 priority_level NOT NULL DEFAULT 'MEDIUM',
-    status                   blocker_status NOT NULL DEFAULT 'ACTIVE',
+    priority                 VARCHAR(20) NOT NULL DEFAULT 'MEDIUM',
+    status                   VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     impact_description       TEXT,
     reported_by              UUID           NOT NULL REFERENCES profiles(id),
     resolved_at              TIMESTAMP,
@@ -422,7 +421,7 @@ CREATE INDEX idx_device_tokens_active  ON device_tokens(is_active);
 
 CREATE TABLE roles (
     id          SERIAL       PRIMARY KEY,
-    name        user_role    NOT NULL UNIQUE,
+    name        VARCHAR(50)    NOT NULL UNIQUE,
     description VARCHAR(255)
 );
 

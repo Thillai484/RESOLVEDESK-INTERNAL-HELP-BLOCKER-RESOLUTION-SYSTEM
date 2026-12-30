@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { requestsApi, adminApi } from '../../services/api'
+import { requestsApi, directoryApi } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../hooks/useToast'
 import ToastContainer from '../../components/common/Toast'
@@ -28,7 +28,7 @@ const VALID_NEXT = {
 export default function RequestDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { profile, isAgent, isAdmin, isManager } = useAuth()
+  const { profile, isAgent, isAdmin, isManager, isEmployee } = useAuth()
   const { toasts, success, error: showError } = useToast()
 
   const [request,  setRequest]  = useState(null)
@@ -58,8 +58,8 @@ export default function RequestDetail() {
   useEffect(() => {
     load()
     if (isAgent || isAdmin || isManager) {
-      adminApi.employees.list({ size: 100 })
-        .then(r => setAgents(r.data.content?.filter(e => e.role === 'SUPPORT_AGENT') || []))
+      directoryApi.agents()
+        .then(r => setAgents(r.data || []))
         .catch(() => {})
     }
   }, [id])
@@ -99,6 +99,26 @@ export default function RequestDetail() {
       success('Request assigned')
     } catch (err) {
       showError(err.response?.data?.message || 'Assignment failed')
+    }
+  }
+
+  const handleAccept = async () => {
+    try {
+      await requestsApi.assign(id, { agentId: profile.id, notes: 'Accepted by agent' })
+      await load()
+      success('Request accepted')
+    } catch (err) {
+      showError(err.response?.data?.message || 'Could not accept request')
+    }
+  }
+
+  const handleReopen = async () => {
+    try {
+      await requestsApi.updateStatus(id, { status: 'REOPENED', comment: 'Reopened by requester' })
+      await load()
+      success('Request reopened')
+    } catch (err) {
+      showError(err.response?.data?.message || 'Could not reopen request')
     }
   }
 
@@ -239,6 +259,15 @@ export default function RequestDetail() {
             </div>
           )}
 
+          {/* Accept (agent self-assign on unassigned request) */}
+          {isAgent && !request.assignedTo && request.status === 'NEW' && (
+            <div className="card">
+              <button className="btn btn-primary w-full" onClick={handleAccept}>
+                Accept Request
+              </button>
+            </div>
+          )}
+
           {/* Assign */}
           {(isAdmin || isManager) && (
             <div className="card">
@@ -247,6 +276,15 @@ export default function RequestDetail() {
                 <option value="">Unassigned</option>
                 {agents.map(a => <option key={a.id} value={a.id}>{a.fullName}</option>)}
               </select>
+            </div>
+          )}
+
+          {/* Reopen (employee verifying a resolved request) */}
+          {isEmployee && request.status === 'RESOLVED' && request.createdBy?.id === profile?.id && (
+            <div className="card">
+              <button className="btn btn-secondary w-full" onClick={handleReopen}>
+                Reopen Request
+              </button>
             </div>
           )}
 

@@ -33,13 +33,16 @@ public class FileService {
     private final AttachmentRepository     attachmentRepository;
     private final VoiceRecordingRepository voiceRecordingRepository;
     private final RequestRepository        requestRepository;
+    private final RequestService           requestService;
 
     public FileService(AttachmentRepository attachmentRepository,
                        VoiceRecordingRepository voiceRecordingRepository,
-                       RequestRepository requestRepository) {
+                       RequestRepository requestRepository,
+                       RequestService requestService) {
         this.attachmentRepository     = attachmentRepository;
         this.voiceRecordingRepository = voiceRecordingRepository;
         this.requestRepository        = requestRepository;
+        this.requestService           = requestService;
     }
 
     /**
@@ -56,6 +59,7 @@ public class FileService {
 
         Request request = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request", requestId.toString()));
+        requestService.assertCanView(request, uploader);
 
         return attachmentRepository.save(Attachment.builder()
                 .request(request)
@@ -78,6 +82,9 @@ public class FileService {
         Request request = requestId != null
                 ? requestRepository.findById(requestId).orElse(null)
                 : null;
+        if (request != null) {
+            requestService.assertCanView(request, uploader);
+        }
 
         return voiceRecordingRepository.save(VoiceRecording.builder()
                 .request(request)
@@ -89,15 +96,17 @@ public class FileService {
                 .build());
     }
 
-    public List<Attachment> getAttachmentsForRequest(UUID requestId) {
+    public List<Attachment> getAttachmentsForRequest(UUID requestId, Profile viewer) {
         Request request = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request", requestId.toString()));
+        requestService.assertCanView(request, viewer);
         return attachmentRepository.findByRequest(request);
     }
 
-    public List<VoiceRecording> getVoiceRecordingsForRequest(UUID requestId) {
+    public List<VoiceRecording> getVoiceRecordingsForRequest(UUID requestId, Profile viewer) {
         Request request = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request", requestId.toString()));
+        requestService.assertCanView(request, viewer);
         return voiceRecordingRepository.findByRequest(request);
     }
 
@@ -111,8 +120,18 @@ public class FileService {
     }
 
     @Transactional
-    public void deleteAttachment(UUID attachmentId) {
-        attachmentRepository.deleteById(attachmentId);
+    public void deleteAttachment(UUID attachmentId, Profile actor) {
+        Attachment attachment = attachmentRepository.findById(attachmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attachment", attachmentId.toString()));
+        if (attachment.getRequest() != null) {
+            requestService.assertCanView(attachment.getRequest(), actor);
+        }
+        if (!attachment.getUploadedBy().getId().equals(actor.getId())
+                && actor.getRole() == com.resolvedesk.backend.model.enums.Role.EMPLOYEE) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "You can only delete your own attachments");
+        }
+        attachmentRepository.delete(attachment);
     }
 
     private void validateFile(String fileType, Long fileSize) {
