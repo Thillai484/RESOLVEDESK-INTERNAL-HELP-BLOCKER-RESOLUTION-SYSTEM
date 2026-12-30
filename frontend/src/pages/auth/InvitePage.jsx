@@ -9,9 +9,14 @@ import styles from './LoginPage.module.css'
 
 export default function InvitePage() {
   const [searchParams] = useSearchParams()
-  const token = searchParams.get('token')
+  const urlToken = searchParams.get('token')
+  const [code, setCode] = useState('')
+  const [submittedCode, setSubmittedCode] = useState('')
   const navigate = useNavigate()
   const { registerWithInvitation, isAuthenticated } = useAuth()
+
+  // Accept either a raw code or a full invitation link containing ?token=
+  const token = urlToken || submittedCode
 
   const [invite, setInvite] = useState(null)
   const [inviteError, setInviteError] = useState(null)
@@ -23,12 +28,25 @@ export default function InvitePage() {
 
   useEffect(() => {
     if (isAuthenticated) { navigate('/dashboard'); return }
-    if (!token) { setInviteError('This invitation link is missing or invalid.'); setLoadingInfo(false); return }
+    if (!token) { setLoadingInfo(false); return }
+    setLoadingInfo(true)
+    setInviteError(null)
     authApi.invitationInfo(token)
       .then(r => { setInvite(r.data); setForm(f => ({ ...f, fullName: r.data.fullName || '' })) })
-      .catch(err => setInviteError(err.response?.data?.message || 'Invalid or expired invitation link.'))
+      .catch(err => {
+        setInviteError(err.response?.data?.message || 'Invalid or expired invitation code.')
+        if (!urlToken) setCode('') // let user retry a different code
+      })
       .finally(() => setLoadingInfo(false))
   }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const verifyCode = (e) => {
+    e.preventDefault()
+    const v = code.trim()
+    if (!v) return
+    const m = v.match(/[?&]token=([^&]+)/)
+    setSubmittedCode(m ? decodeURIComponent(m[1]) : v)
+  }
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
 
@@ -74,7 +92,50 @@ export default function InvitePage() {
     )
   }
 
-  if (inviteError || !token) {
+  /* ── Invitation code entry (when no ?token= in URL) ──── */
+  if (!urlToken && !submittedCode) {
+    return (
+      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', padding:'2rem' }}>
+        <div className={styles.card} style={{ maxWidth:420, width:'100%', padding:'2.5rem' }}>
+          <div className={styles.brandMark} style={{ justifyContent:'center', marginBottom:'1.25rem' }}>
+            <div className={styles.logoBox}>R</div>
+            <h1 className={styles.brandName} style={{ fontSize:'1.3rem' }}>ResolveDesk</h1>
+          </div>
+          <h2 style={{ textAlign:'center', marginBottom:'.4rem' }}>Enter Invitation Code</h2>
+          <p style={{ color:'var(--color-text-muted)', fontSize:'.85rem', textAlign:'center', marginBottom:'1.5rem' }}>
+            Paste the invitation code from your ResolveDesk invitation email, or paste the full invitation link.
+          </p>
+          {inviteError && (
+            <div className={styles.errorBox} style={{ marginBottom:'1rem' }}>
+              <AlertCircle size={15} style={{ flexShrink:0 }}/>
+              <span>{inviteError}</span>
+            </div>
+          )}
+          <form onSubmit={verifyCode} style={{ display:'flex', flexDirection:'column', gap:'.85rem' }}>
+            <div className="form-group">
+              <label className="form-label">Invitation Code</label>
+              <input
+                className="form-input"
+                placeholder="Paste code or invitation link"
+                value={code}
+                onChange={e => setCode(e.target.value)}
+                autoFocus
+                autoComplete="off"
+              />
+            </div>
+            <button type="submit" className="btn btn-primary w-full" style={{ justifyContent:'center' }} disabled={!code.trim() || loadingInfo}>
+              {loadingInfo ? <><span className="spinner" style={{ width:14, height:14 }}/> Verifying…</> : 'Verify Invitation'}
+            </button>
+          </form>
+          <p className={styles.note} style={{ marginTop:'1.25rem', textAlign:'center' }}>
+            <Link to="/login" style={{ color:'var(--color-primary)', fontWeight:600 }}>Back to Sign In</Link>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (inviteError) {
     return (
       <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', padding:'2rem', textAlign:'center' }}>
         <div className={styles.card} style={{ maxWidth:420, width:'100%', padding:'2.5rem' }}>
@@ -82,6 +143,8 @@ export default function InvitePage() {
           <h2>Invalid Invitation</h2>
           <p style={{ color:'var(--color-text-muted)', marginTop:'.5rem', fontSize:'.9rem' }}>{inviteError}</p>
           <p className={styles.note} style={{ marginTop:'1.25rem' }}>
+            <Link to="/invite" style={{ color:'var(--color-primary)', fontWeight:600 }}>Try a different code</Link>
+            {' · '}
             <Link to="/login" style={{ color:'var(--color-primary)', fontWeight:600 }}>Back to Sign In</Link>
           </p>
         </div>
