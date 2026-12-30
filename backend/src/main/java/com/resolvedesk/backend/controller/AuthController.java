@@ -1,5 +1,6 @@
 package com.resolvedesk.backend.controller;
 
+import com.resolvedesk.backend.exception.BadRequestException;
 import com.resolvedesk.backend.model.dto.AuthResponse;
 import com.resolvedesk.backend.model.dto.RegisterCompanyDto;
 import com.resolvedesk.backend.model.dto.RegisterInvitationDto;
@@ -25,6 +26,9 @@ public class AuthController {
     @PostMapping("/verify")
     public ResponseEntity<AuthResponse> verify(@RequestBody Map<String, String> body) {
         String idToken = body.get("idToken");
+        if (idToken == null || idToken.isBlank()) {
+            throw new BadRequestException("idToken is required");
+        }
         return ResponseEntity.ok(authService.verifyAndGetProfile(idToken));
     }
 

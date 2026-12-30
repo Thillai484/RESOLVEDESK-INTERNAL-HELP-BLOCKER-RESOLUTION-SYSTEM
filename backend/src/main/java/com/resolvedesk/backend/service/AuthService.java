@@ -15,6 +15,8 @@ import com.resolvedesk.backend.repository.CompanyRepository;
 import com.resolvedesk.backend.repository.DepartmentRepository;
 import com.resolvedesk.backend.repository.InvitationRepository;
 import com.resolvedesk.backend.repository.ProfileRepository;
+import com.resolvedesk.backend.repository.RequestCategoryRepository;
+import com.resolvedesk.backend.repository.SlaPolicyRepository;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
@@ -39,15 +41,21 @@ public class AuthService {
     private final InvitationRepository invitationRepository;
     private final CompanyRepository companyRepository;
     private final DepartmentRepository departmentRepository;
+    private final RequestCategoryRepository categoryRepository;
+    private final SlaPolicyRepository slaPolicyRepository;
 
     public AuthService(ProfileRepository profileRepository,
                        InvitationRepository invitationRepository,
                        CompanyRepository companyRepository,
-                       DepartmentRepository departmentRepository) {
+                       DepartmentRepository departmentRepository,
+                       RequestCategoryRepository categoryRepository,
+                       SlaPolicyRepository slaPolicyRepository) {
         this.profileRepository = profileRepository;
         this.invitationRepository = invitationRepository;
         this.companyRepository = companyRepository;
         this.departmentRepository = departmentRepository;
+        this.categoryRepository = categoryRepository;
+        this.slaPolicyRepository = slaPolicyRepository;
     }
 
     @Transactional
@@ -137,7 +145,16 @@ public class AuthService {
         Optional<Profile> existing = profileRepository.findByEmailIgnoreCase(email);
         if (existing.isPresent()) {
             Profile p = existing.get();
+            // One email = one company membership; can't accept an invite into a different company
+            if (!p.getCompany().getId().equals(invitation.getCompany().getId())) {
+                throw new BadRequestException(
+                    "This email is already registered with another company. Use a different email address.");
+            }
             if (p.getFirebaseUid() == null && uid != null) p.setFirebaseUid(uid);
+            // Sync role/department from the invitation if this is a fresh acceptance
+            if (invitation.getStatus() == com.resolvedesk.backend.model.enums.InvitationStatus.PENDING) {
+                p.setRole(invitation.getRole());
+            }
             p.setLastLoginAt(LocalDateTime.now());
             profileRepository.save(p);
             acceptInvitation(invitation);
@@ -234,14 +251,14 @@ public class AuthService {
                     "Registration conflict — this company may already have an administrator. Please try again.");
         }
         if (isNewCompany) {
-            seedDefaultDepartments(company);
+            seedCompanyDefaults(company);
         }
         log.info("Company '{}' registered with admin {}", company.getName(), email);
         return toAuthResponse(admin);
     }
 
-    /** Starter departments so new companies aren't empty. */
-    private void seedDefaultDepartments(Company company) {
+    /** Starter configuration so new companies aren't empty. */
+    private void seedCompanyDefaults(Company company) {
         String[][] depts = {
             {"IT Support",       "Technical support and infrastructure"},
             {"Human Resources",  "People operations and administration"},
@@ -254,6 +271,39 @@ public class AuthService {
             departmentRepository.save(
                 com.resolvedesk.backend.model.entity.Department.builder()
                     .company(company).name(d[0]).description(d[1]).isActive(true).build());
+        }
+
+        String[][] cats = {
+            {"Hardware",        "Laptops, peripherals, equipment issues"},
+            {"Software",        "Applications, licenses, bugs"},
+            {"Network",         "VPN, Wi-Fi, connectivity problems"},
+            {"Access & Accounts","Passwords, permissions, account access"},
+            {"Facilities",      "Office, seating, meeting rooms"},
+            {"Other",           "Anything else"},
+        };
+        for (String[] ct : cats) {
+            categoryRepository.save(
+                com.resolvedesk.backend.model.entity.RequestCategory.builder()
+                    .company(company).name(ct[0]).description(ct[1]).isActive(true).build());
+        }
+
+        Object[][] sla = {
+            {com.resolvedesk.backend.model.enums.Priority.LOW,      "Standard",   48, 120},
+            {com.resolvedesk.backend.model.enums.Priority.MEDIUM,   "Normal",     24, 72},
+            {com.resolvedesk.backend.model.enums.Priority.HIGH,     "Urgent",     8, 48},
+            {com.resolvedesk.backend.model.enums.Priority.CRITICAL, "Critical",   4, 24},
+        };
+        for (Object[] s : sla) {
+            slaPolicyRepository.save(
+                com.resolvedesk.backend.model.entity.SlaPolicy.builder()
+                    .company(company)
+                    .name((String) s[1])
+                    .priority((com.resolvedesk.backend.model.enums.Priority) s[0])
+                    .responseTimeHours((Integer) s[2])
+                    .resolutionTimeHours((Integer) s[3])
+                    .workingHoursOnly(false)
+                    .isActive(true)
+                    .build());
         }
     }
 

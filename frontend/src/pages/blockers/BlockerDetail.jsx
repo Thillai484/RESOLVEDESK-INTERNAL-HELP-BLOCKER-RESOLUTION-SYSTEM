@@ -13,7 +13,7 @@ const STATUS_OPTIONS = ['ACTIVE','MITIGATED','RESOLVED','ESCALATED']
 export default function BlockerDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isAdmin, isManager } = useAuth()
+  const { isAdmin, isManager, isAgent } = useAuth()
   const { toasts, success, error: showError } = useToast()
   const [blocker, setBlocker] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -69,7 +69,7 @@ export default function BlockerDetail() {
         </div>
 
         <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
-          {(isAdmin || isManager) && (
+          {(isAdmin || isManager || isAgent) && (
             <div className="card">
               <p className="form-label" style={{ marginBottom:'.5rem' }}>Update Status</p>
               <select className="form-input form-select" defaultValue="" onChange={handleStatus}>
