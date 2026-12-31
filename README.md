@@ -37,6 +37,18 @@ Each company operates inside its own isolated workspace with four independent ro
 
 ---
 
+## Screenshots
+
+| Login Experience | Admin Command Center |
+| :---: | :---: |
+| ![ResolveDesk Login](docs/screenshots/login.jpg) | ![ResolveDesk Admin Dashboard](docs/screenshots/admin-dashboard.jpg) |
+
+| Request Detail, SLA & Voice Notes | Analytics & Reports |
+| :---: | :---: |
+| ![ResolveDesk Request Detail](docs/screenshots/request-detail.png) | ![ResolveDesk Analytics](docs/screenshots/analytics.png) |
+
+---
+
 ## Key Features
 
 - **Multi-Company Tenant Isolation** — Self-serve company onboarding automatically provisions departments, request categories, and SLA policies. Every query and file path is strictly company-scoped.
