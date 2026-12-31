@@ -411,7 +411,7 @@ public class RequestService {
         String year = String.valueOf(Year.now().getValue());
         String prefix = "RD-" + year + "-";
         List<Request> latest = requestRepository.findLatestByPrefix(
-                prefix, org.springframework.data.domain.PageRequest.of(0, 1));
+                prefix + "%", org.springframework.data.domain.PageRequest.of(0, 1));
         int next = 1;
         if (!latest.isEmpty()) {
             String last = latest.get(0).getRequestNumber();

@@ -207,6 +207,6 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
                                  @Param("deptId") UUID deptId,
                                  Pageable pageable);
 
-    @Query("SELECT r FROM Request r WHERE r.requestNumber LIKE :prefix ORDER BY r.requestNumber DESC")
-    List<Request> findLatestByPrefix(@Param("prefix") String prefix, Pageable pageable);
+    @Query("SELECT r FROM Request r WHERE r.requestNumber LIKE :pattern ORDER BY r.requestNumber DESC")
+    List<Request> findLatestByPrefix(@Param("pattern") String pattern, Pageable pageable);
 }
