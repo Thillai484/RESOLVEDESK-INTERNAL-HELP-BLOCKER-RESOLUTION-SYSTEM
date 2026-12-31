@@ -7,7 +7,7 @@ import ToastContainer from '../../components/common/Toast'
 import StatusBadge from '../../components/common/StatusBadge'
 import PriorityBadge from '../../components/common/PriorityBadge'
 import { formatDateTime, timeAgo } from '../../utils/formatters'
-import { ChevronLeft, Send, Lock, User, Clock, ArrowRight, Paperclip, Mic } from 'lucide-react'
+import { ChevronLeft, Send, Lock, User, Clock, ArrowRight, Paperclip, Mic, ChevronDown } from 'lucide-react'
 import SlaIndicator from '../../components/common/SlaIndicator'
 import FileUpload from '../../components/common/FileUpload'
 import AttachmentList from '../../components/common/AttachmentList'
@@ -40,6 +40,7 @@ export default function RequestDetail() {
   const [isInternal, setIsInternal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [tab,       setTab]      = useState('comments')
+  const [openSection, setOpenSection] = useState(null) // 'attachments' | 'voice' | null
 
   const load = async () => {
     try {
@@ -155,7 +156,7 @@ export default function RequestDetail() {
           {/* Tabs */}
           <div className="card" style={{ padding:0, overflow:'hidden' }}>
             <div style={{ display:'flex', borderBottom:'1px solid var(--color-border)' }}>
-              {['comments','timeline','attachments','voice'].map(t => (
+              {['comments','timeline'].map(t => (
                 <button key={t} onClick={() => setTab(t)}
                   style={{ padding:'.75rem 1.25rem', background:'none', border:'none', fontWeight:tab===t?600:400,
                     color:tab===t?'var(--color-primary)':'var(--color-text-muted)',
@@ -223,25 +224,6 @@ export default function RequestDetail() {
                   ))}
                 </div>
               )}
-              {tab === 'attachments' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
-                  <AttachmentList requestId={id}/>
-                  <div>
-                    <p style={{ fontSize:'.85rem', fontWeight:500, marginBottom:'.65rem' }}>Upload New Files</p>
-                    <FileUpload requestId={id} onUploaded={load}/>
-                  </div>
-                </div>
-              )}
-
-              {tab === 'voice' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
-                  <VoiceRecordingList requestId={id}/>
-                  <div>
-                    <p style={{ fontSize:'.85rem', fontWeight:500, marginBottom:'.65rem' }}>Record a Voice Message</p>
-                    <VoiceRecorder requestId={id} onSaved={load}/>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -292,6 +274,52 @@ export default function RequestDetail() {
           <div className="card">
             <p style={{ fontWeight:600, marginBottom:'.85rem', fontSize:'.9rem' }}>SLA Status</p>
             <SlaIndicator requestId={id}/>
+          </div>
+
+          {/* Attachments (collapsible) */}
+          <div className="card" style={{ padding:0, overflow:'hidden' }}>
+            <button onClick={() => setOpenSection(s => s === 'attachments' ? null : 'attachments')}
+              style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between',
+                padding:'.9rem 1rem', background:'none', border:'none', cursor:'pointer',
+                fontWeight:600, fontSize:'.9rem', color:'var(--color-text)' }}>
+              <span style={{ display:'flex', alignItems:'center', gap:'.5rem' }}>
+                <Paperclip size={15}/> Attachments
+              </span>
+              <ChevronDown size={16} style={{
+                color:'var(--color-text-muted)',
+                transform: openSection === 'attachments' ? 'rotate(180deg)' : 'none',
+                transition:'transform .2s ease',
+              }}/>
+            </button>
+            {openSection === 'attachments' && (
+              <div style={{ padding:'0 1rem 1rem', display:'flex', flexDirection:'column', gap:'1rem' }}>
+                <AttachmentList requestId={id}/>
+                <FileUpload requestId={id} onUploaded={load}/>
+              </div>
+            )}
+          </div>
+
+          {/* Voice messages (collapsible) */}
+          <div className="card" style={{ padding:0, overflow:'hidden' }}>
+            <button onClick={() => setOpenSection(s => s === 'voice' ? null : 'voice')}
+              style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between',
+                padding:'.9rem 1rem', background:'none', border:'none', cursor:'pointer',
+                fontWeight:600, fontSize:'.9rem', color:'var(--color-text)' }}>
+              <span style={{ display:'flex', alignItems:'center', gap:'.5rem' }}>
+                <Mic size={15}/> Voice Messages
+              </span>
+              <ChevronDown size={16} style={{
+                color:'var(--color-text-muted)',
+                transform: openSection === 'voice' ? 'rotate(180deg)' : 'none',
+                transition:'transform .2s ease',
+              }}/>
+            </button>
+            {openSection === 'voice' && (
+              <div style={{ padding:'0 1rem 1rem', display:'flex', flexDirection:'column', gap:'1rem' }}>
+                <VoiceRecordingList requestId={id}/>
+                <VoiceRecorder requestId={id} onSaved={load}/>
+              </div>
+            )}
           </div>
 
           {/* Details */}

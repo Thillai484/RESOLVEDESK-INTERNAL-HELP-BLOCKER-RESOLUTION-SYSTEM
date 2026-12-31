@@ -41,7 +41,7 @@ export default function NewRequestPage() {
       }
       const res = await requestsApi.create(payload)
       success('Request created: ' + res.data.requestNumber)
-      setTimeout(() => navigate(`/requests/${res.data.id}`), 800)
+      setTimeout(() => navigate('/requests?history=1'), 800)
     } catch (err) {
       showError(err.response?.data?.message || 'Failed to create request')
     } finally {
