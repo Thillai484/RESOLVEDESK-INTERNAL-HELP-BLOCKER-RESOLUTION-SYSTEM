@@ -3,6 +3,20 @@ import { Play, Pause, FileText } from 'lucide-react'
 import { fileApi } from '../../services/fileApi'
 import { timeAgo } from '../../utils/formatters'
 
+const ROLE_LABEL = {
+  ADMIN: 'Admin',
+  MANAGER: 'Manager',
+  SUPPORT_AGENT: 'Support Agent',
+  EMPLOYEE: 'Employee',
+}
+
+const ROLE_COLORS = {
+  ADMIN:         { bg: 'rgba(197,160,89,0.18)', color: '#8F6A21', border: 'rgba(197,160,89,0.4)' },
+  MANAGER:       { bg: 'rgba(139,92,246,0.12)', color: '#6D28D9', border: 'rgba(139,92,246,0.3)' },
+  SUPPORT_AGENT: { bg: 'rgba(59,130,246,0.12)', color: '#1D4ED8', border: 'rgba(59,130,246,0.3)' },
+  EMPLOYEE:      { bg: 'rgba(16,185,129,0.12)', color: '#047857', border: 'rgba(16,185,129,0.3)' },
+}
+
 function fmt(s) {
   if (!s || !isFinite(s)) return '0:00'
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -101,8 +115,21 @@ function VoiceRecordingRow({
               <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}> / {fmt(duration)}</span>
             )}
           </div>
-          <div style={{ fontSize: '.72rem', color: 'var(--color-text-muted)' }}>
-            {rec.uploadedBy?.fullName} · {timeAgo(rec.createdAt)}
+          <div style={{ fontSize: '.72rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap' }}>
+            <span><strong style={{ fontWeight: 600, color: 'var(--color-text)' }}>{rec.uploadedBy?.fullName}</strong></span>
+            {rec.uploadedBy?.role && (() => {
+              const rc = ROLE_COLORS[rec.uploadedBy.role] || { bg: 'var(--color-surface)', color: 'var(--color-text-muted)', border: 'var(--color-border)' }
+              return (
+                <span style={{
+                  fontSize: '.62rem', fontWeight: 700, padding: '1px 6px', borderRadius: 999,
+                  background: rc.bg, color: rc.color, border: `1px solid ${rc.border}`,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {ROLE_LABEL[rec.uploadedBy.role] || rec.uploadedBy.role}
+                </span>
+              )
+            })()}
+            <span>· {timeAgo(rec.createdAt)}</span>
           </div>
         </div>
 

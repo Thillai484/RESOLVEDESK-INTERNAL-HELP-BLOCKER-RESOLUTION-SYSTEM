@@ -100,7 +100,7 @@ export default function BlockerDetail() {
           <div className="card">
             <div style={{ display:'flex', gap:'.5rem', marginBottom:'.75rem', flexWrap:'wrap' }}>
               <PriorityBadge priority={blocker.priority}/>
-              <span className={`pill ${STATUS_COLORS[blocker.status] || 'pill-medium'}`}>{blocker.status}</span>
+              <span className={`pill ${STATUS_COLORS[blocker.status] || 'pill-medium'}`}>{blocker.status === 'RESOLVED' ? 'Completed' : blocker.status}</span>
             </div>
             <h2 style={{ fontWeight:700, fontSize:'1.2rem', marginBottom:'1rem' }}>{blocker.title}</h2>
             {blocker.description && (
@@ -205,12 +205,28 @@ export default function BlockerDetail() {
         {/* Right sidebar */}
         <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
           {(isManager || isAgent) && (
-            <div className="card">
-              <p className="form-label" style={{ marginBottom:'.5rem' }}>Update Status</p>
+            <div className="card" style={{ display:'flex', flexDirection:'column', gap:'.7rem' }}>
+              <p className="form-label" style={{ marginBottom:0 }}>Update Status</p>
               <select className="form-input form-select" value="" onChange={handleStatus}>
                 <option value="">Change status…</option>
-                {STATUS_OPTIONS.filter(s => s !== blocker.status).map(s => <option key={s} value={s}>{s}</option>)}
+                {STATUS_OPTIONS.filter(s => s !== blocker.status).map(s => (
+                  <option key={s} value={s}>
+                    {s === 'RESOLVED' ? 'Completed (requires Proof PDF)' : s}
+                  </option>
+                ))}
               </select>
+              {blocker.status !== 'RESOLVED' && (
+                <button
+                  type="button"
+                  className="btn btn-primary w-full"
+                  onClick={() => setPendingResolve(true)}
+                >
+                  <FileCheck2 size={15}/> Mark Completed (Upload Proof PDF)
+                </button>
+              )}
+              <p style={{ fontSize:'.74rem', color:'var(--color-text-muted)', margin:0, lineHeight:1.45 }}>
+                Proof PDF (plus optional amount) is required before marking this blocker completed.
+              </p>
             </div>
           )}
 

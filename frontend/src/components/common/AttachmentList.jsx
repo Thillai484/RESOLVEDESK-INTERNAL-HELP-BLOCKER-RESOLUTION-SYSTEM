@@ -4,6 +4,34 @@ import { fileApi, deleteFromStorage } from '../../services/fileApi'
 import { formatFileSize, timeAgo } from '../../utils/formatters'
 import { useAuth } from '../../context/AuthContext'
 
+const ROLE_LABEL = {
+  ADMIN: 'Admin',
+  MANAGER: 'Manager',
+  SUPPORT_AGENT: 'Support Agent',
+  EMPLOYEE: 'Employee',
+}
+
+const ROLE_COLORS = {
+  ADMIN:         { bg: 'rgba(197,160,89,0.18)', color: '#8F6A21', border: 'rgba(197,160,89,0.4)' },
+  MANAGER:       { bg: 'rgba(139,92,246,0.12)', color: '#6D28D9', border: 'rgba(139,92,246,0.3)' },
+  SUPPORT_AGENT: { bg: 'rgba(59,130,246,0.12)', color: '#1D4ED8', border: 'rgba(59,130,246,0.3)' },
+  EMPLOYEE:      { bg: 'rgba(16,185,129,0.12)', color: '#047857', border: 'rgba(16,185,129,0.3)' },
+}
+
+function RoleTag({ role }) {
+  if (!role) return null
+  const c = ROLE_COLORS[role] || { bg: 'var(--color-surface)', color: 'var(--color-text-muted)', border: 'var(--color-border)' }
+  return (
+    <span style={{
+      fontSize: '.64rem', fontWeight: 700, padding: '1px 6px', borderRadius: 999,
+      background: c.bg, color: c.color, border: `1px solid ${c.border}`,
+      whiteSpace: 'nowrap', display: 'inline-block', verticalAlign: 'middle',
+    }}>
+      {ROLE_LABEL[role] || role}
+    </span>
+  )
+}
+
 function isImageType(att) {
   if (att.fileType?.startsWith('image/')) return true
   return /\.(png|jpe?g|gif|webp)$/i.test(att.fileName || '')
@@ -80,7 +108,7 @@ export default function AttachmentList({
         const isImg = isImageType(att)
         const isPdf = isPdfType(att)
         const isResolution = att.purpose === 'RESOLUTION'
-        const canDelete = isAdmin || (profile?.id && att.uploadedBy?.id === profile.id)
+        const canDelete = !isAdmin && profile?.id && att.uploadedBy?.id === profile.id
         return (
           <div key={att.id} style={{
             display: 'flex', flexDirection: 'column', gap: '.5rem',
@@ -103,8 +131,9 @@ export default function AttachmentList({
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '.72rem', color: 'var(--color-text-muted)' }}>
-                  {formatFileSize(att.fileSize)} · {timeAgo(att.createdAt)} · {att.uploadedBy?.fullName}
+                <div style={{ fontSize: '.72rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap', marginTop: '.15rem' }}>
+                  <span>{formatFileSize(att.fileSize)} · {timeAgo(att.createdAt)} · <strong style={{ fontWeight: 600, color: 'var(--color-text)' }}>{att.uploadedBy?.fullName}</strong></span>
+                  <RoleTag role={att.uploadedBy?.role}/>
                 </div>
               </div>
               <a

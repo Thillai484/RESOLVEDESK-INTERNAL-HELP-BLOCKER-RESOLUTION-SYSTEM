@@ -55,7 +55,7 @@ export const STATUS_LABELS = {
   ASSIGNED:             'Assigned',
   IN_PROGRESS:          'In Progress',
   WAITING_FOR_EMPLOYEE: 'Waiting',
-  RESOLVED:             'Resolved',
+  RESOLVED:             'Completed',
   CLOSED:               'Closed',
   REOPENED:             'Reopened',
   CANCELLED:            'Cancelled',

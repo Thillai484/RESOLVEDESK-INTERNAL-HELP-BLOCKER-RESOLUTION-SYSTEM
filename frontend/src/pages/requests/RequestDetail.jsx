@@ -209,11 +209,16 @@ export default function RequestDetail() {
                   {comments.length === 0 && <p style={{ color:'var(--color-text-muted)', textAlign:'center', padding:'1rem 0' }}>No comments yet</p>}
                   {comments.map(c => (
                     <div key={c.id} style={{ marginBottom:'1rem', padding:'1rem', background:'var(--color-surface-2)', borderRadius:'var(--radius-sm)', border: c.isInternal ? '1px solid var(--color-warning)' : 'none' }}>
-                      <div style={{ display:'flex', alignItems:'center', gap:'.5rem', marginBottom:'.5rem' }}>
+                      <div style={{ display:'flex', alignItems:'center', gap:'.5rem', marginBottom:'.5rem', flexWrap:'wrap' }}>
                         <div style={{ width:28, height:28, borderRadius:'50%', background:'var(--color-primary)', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'.8rem', fontWeight:700 }}>
                           {c.author?.fullName?.[0] || 'U'}
                         </div>
                         <span style={{ fontWeight:600, fontSize:'.875rem' }}>{c.author?.fullName}</span>
+                        {c.author?.role && (
+                          <span style={{ background:'var(--color-surface)', color:'var(--color-text-muted)', border:'1px solid var(--color-border)', padding:'1px 7px', borderRadius:999, fontSize:'.68rem', fontWeight:600 }}>
+                            {ROLE_LABEL[c.author.role] || c.author.role}
+                          </span>
+                        )}
                         {c.isInternal && <span style={{ background:'#FEF3C7', color:'#92400E', padding:'1px 7px', borderRadius:999, fontSize:'.7rem', fontWeight:600 }}>Internal Note</span>}
                         <span style={{ color:'var(--color-text-light)', fontSize:'.78rem', marginLeft:'auto' }}>{timeAgo(c.createdAt)}</span>
                       </div>
@@ -253,7 +258,7 @@ export default function RequestDetail() {
                           </span>
                         )}
                         <div style={{ fontSize:'.75rem', color:'var(--color-text-light)', marginTop:'.2rem' }}>
-                          {h.changedBy?.fullName} · {timeAgo(h.createdAt)}
+                          {h.changedBy?.fullName}{h.changedBy?.role ? ` (${ROLE_LABEL[h.changedBy.role] || h.changedBy.role})` : ''} · {timeAgo(h.createdAt)}
                         </div>
                       </div>
                     </div>
@@ -268,12 +273,28 @@ export default function RequestDetail() {
         <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
           {/* Status change */}
           {canChangeStatus && nextStatuses.length > 0 && (
-            <div className="card">
-              <p className="form-label" style={{ marginBottom:'.5rem' }}>Change Status</p>
+            <div className="card" style={{ display:'flex', flexDirection:'column', gap:'.7rem' }}>
+              <p className="form-label" style={{ marginBottom:0 }}>Change Status</p>
               <select className="form-input form-select" value="" onChange={handleStatusChange}>
                 <option value="">Select new status</option>
-                {nextStatuses.map(s => <option key={s} value={s}>{s.replace(/_/g,' ')}</option>)}
+                {nextStatuses.map(s => (
+                  <option key={s} value={s}>
+                    {s === 'RESOLVED' ? 'Completed (requires Proof PDF)' : s.replace(/_/g,' ')}
+                  </option>
+                ))}
               </select>
+              {nextStatuses.includes('RESOLVED') && (
+                <button
+                  type="button"
+                  className="btn btn-primary w-full"
+                  onClick={() => setPendingResolutionStatus('RESOLVED')}
+                >
+                  <FileCheck2 size={15}/> Mark Completed (Upload Proof PDF)
+                </button>
+              )}
+              <p style={{ fontSize:'.74rem', color:'var(--color-text-muted)', margin:0, lineHeight:1.45 }}>
+                To complete this request, upload a Resolution Report PDF with the fix details and optional amount (₹).
+              </p>
             </div>
           )}
 
