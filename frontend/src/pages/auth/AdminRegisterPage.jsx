@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { AlertCircle, Building2, Mail, Lock, Eye, EyeOff, User, Phone } from 'lucide-react'
+import { AlertCircle, Mail, Lock, Eye, EyeOff, User, Phone, Building2 } from 'lucide-react'
+import AuthShell from './AuthShell'
 import styles from './LoginPage.module.css'
 
 export default function AdminRegisterPage() {
@@ -53,109 +54,89 @@ export default function AdminRegisterPage() {
   const displayError = localError || error
 
   return (
-    <div className={styles.page}>
-      <div className={styles.left}>
-        <div className={styles.leftContent}>
-          <div className={styles.brandMark}>
-            <div className={styles.logoBox}>R</div>
-            <h1 className={styles.brandName}>ResolveDesk</h1>
-          </div>
-          <h2 className={styles.tagline}>
-            Register Your Company<br/>&amp; Become Administrator
-          </h2>
-          <p className={styles.sub}>
-            Create your organization on ResolveDesk and manage employees,
-            departments, requests and SLA policies — all in one secure workspace.
-          </p>
+    <AuthShell
+      kicker="Company Onboarding"
+      title={<>Register your <em>company</em></>}
+      subtitle="Create your organization and become its System Administrator. Departments, request categories and SLA policies are provisioned automatically."
+    >
+      <h2 className={styles.cardTitle}>Administrator Registration</h2>
+      <p className={styles.cardSub}>Exactly one administrator per company. You'll manage the entire workspace.</p>
+
+      {done && (
+        <div className={styles.successBox}>
+          Registration successful! Redirecting to your dashboard…
         </div>
-      </div>
+      )}
+      {displayError && !done && (
+        <div className={styles.errorBox}>
+          <AlertCircle size={15} style={{ flexShrink: 0 }}/>
+          <span>{displayError}</span>
+        </div>
+      )}
 
-      <div className={styles.right}>
-        <div className={styles.card}>
-          <h2 className={styles.cardTitle}>Administrator Registration</h2>
-          <p className={styles.cardSub}>One administrator per company. You'll be the System Administrator.</p>
-
-          {done && (
-            <div style={{ background:'#F0FDF4', border:'1px solid #BBF7D0', color:'#15803D', borderRadius:'var(--radius-sm)', padding:'.75rem 1rem', marginBottom:'1rem', fontSize:'.85rem' }}>
-              Registration successful! Redirecting to your dashboard…
-            </div>
-          )}
-          {displayError && !done && (
-            <div className={styles.errorBox}>
-              <AlertCircle size={15} style={{ flexShrink: 0 }}/>
-              <span>{displayError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:'.85rem' }}>
-            <div className="form-group">
-              <label className="form-label">Full Name</label>
-              <div style={{ position:'relative' }}>
-                <User size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} placeholder="Your full name" value={form.fullName} onChange={set('fullName')} required autoComplete="name"/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Company Name</label>
-              <div style={{ position:'relative' }}>
-                <Building2 size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} placeholder="Acme Corporation" value={form.companyName} onChange={set('companyName')} required/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Email Address</label>
-              <div style={{ position:'relative' }}>
-                <Mail size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} type="email" placeholder="you@company.com" value={form.email} onChange={set('email')} required autoComplete="email"/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Phone Number</label>
-              <div style={{ position:'relative' }}>
-                <Phone size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} type="tel" placeholder="+1 555 000 0000" value={form.phoneNumber} onChange={set('phoneNumber')} autoComplete="tel"/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Password</label>
-              <div style={{ position:'relative' }}>
-                <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem', paddingRight:'2.5rem' }} type={showPass ? 'text' : 'password'} placeholder="Min. 8 characters" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password"/>
-                <button type="button" onClick={() => setShowPass(s => !s)}
-                  style={{ position:'absolute', right:'.75rem', top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--color-text-muted)', cursor:'pointer', padding:0 }}>
-                  {showPass ? <EyeOff size={15}/> : <Eye size={15}/>}
-                </button>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Confirm Password</label>
-              <div style={{ position:'relative' }}>
-                <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} type={showPass ? 'text' : 'password'} placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password"/>
-              </div>
-            </div>
-            <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.25rem' }}>
-              {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Creating account…</> : 'Create Company Account'}
+      <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:'.8rem' }}>
+        <div className="form-group">
+          <label className="form-label">Full Name</label>
+          <div style={{ position:'relative' }}>
+            <User size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} placeholder="Your full name" value={form.fullName} onChange={set('fullName')} required autoComplete="name"/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Company Name</label>
+          <div style={{ position:'relative' }}>
+            <Building2 size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} placeholder="Acme Corporation" value={form.companyName} onChange={set('companyName')} required/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Email Address</label>
+          <div style={{ position:'relative' }}>
+            <Mail size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} type="email" placeholder="you@company.com" value={form.email} onChange={set('email')} required autoComplete="email"/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Mobile Number</label>
+          <div style={{ position:'relative' }}>
+            <Phone size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} type="tel" placeholder="+1 555 000 0000" value={form.phoneNumber} onChange={set('phoneNumber')} autoComplete="tel"/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Password</label>
+          <div style={{ position:'relative' }}>
+            <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem', paddingRight:'2.5rem' }} type={showPass ? 'text' : 'password'} placeholder="Min. 8 characters" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password"/>
+            <button type="button" onClick={() => setShowPass(s => !s)}
+              style={{ position:'absolute', right:'.75rem', top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'#94A3B8', cursor:'pointer', padding:0 }}>
+              {showPass ? <EyeOff size={15}/> : <Eye size={15}/>}
             </button>
-          </form>
-
-          <div style={{ display:'flex', alignItems:'center', gap:'.75rem', margin:'.9rem 0' }}>
-            <div style={{ flex:1, height:1, background:'var(--color-border)' }}/>
-            <span style={{ fontSize:'.78rem', color:'var(--color-text-muted)' }}>or</span>
-            <div style={{ flex:1, height:1, background:'var(--color-border)' }}/>
           </div>
-
-          <button className={styles.googleBtn} onClick={handleGoogle} disabled={busy}>
-            {busy ? <span className="spinner" style={{ width:18, height:18 }}/> : <GoogleIcon/>}
-            {busy ? 'Please wait…' : 'Sign up with Google'}
-          </button>
-
-          <p className={styles.note} style={{ marginTop:'1rem', textAlign:'center' }}>
-            Already registered? <Link to="/login" style={{ color:'var(--color-primary)', fontWeight:600 }}>Sign In</Link>
-          </p>
         </div>
-      </div>
-    </div>
+        <div className="form-group">
+          <label className="form-label">Re-enter Password</label>
+          <div style={{ position:'relative' }}>
+            <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} type={showPass ? 'text' : 'password'} placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password"/>
+          </div>
+        </div>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.2rem', background:'#0A1B33', borderColor:'#0A1B33' }}>
+          {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Creating account…</> : 'Create Company Account'}
+        </button>
+      </form>
+
+      <div className={styles.divider}>or</div>
+
+      <button className={styles.googleBtn} onClick={handleGoogle} disabled={busy}>
+        {busy ? <span className="spinner" style={{ width:18, height:18 }}/> : <GoogleIcon/>}
+        {busy ? 'Please wait…' : 'Sign up with Google'}
+      </button>
+      <p className={styles.note}>
+        Google sign-up requires your company name above. Already registered?{' '}
+        <Link to="/login" style={{ color:'#B8860B', fontWeight:600 }}>Sign In</Link>
+      </p>
+    </AuthShell>
   )
 }
 

@@ -4,8 +4,11 @@ import { useAuth } from '../../context/AuthContext'
 import { authApi } from '../../services/api'
 import { signInWithPopup } from 'firebase/auth'
 import { auth, provider } from '../../services/firebase'
-import { Shield, AlertCircle, Mail, Lock, Eye, EyeOff, User, Phone, Building2, Clock } from 'lucide-react'
+import { Shield, AlertCircle, Mail, Lock, Eye, EyeOff, User, Phone, Building2, BadgeCheck, KeyRound } from 'lucide-react'
+import AuthShell from './AuthShell'
 import styles from './LoginPage.module.css'
+
+const ROLE_LABEL = { EMPLOYEE: 'Employee', SUPPORT_AGENT: 'Support Agent', MANAGER: 'Manager' }
 
 export default function InvitePage() {
   const [searchParams] = useSearchParams()
@@ -83,180 +86,171 @@ export default function InvitePage() {
     }
   }
 
-  /* ── Loading / invalid states ─────────────────────────── */
+  /* ── Loading ────────────────────────────────────────────── */
   if (loadingInfo) {
     return (
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh' }}>
-        <div className="spinner" style={{ width:32, height:32 }}/>
-      </div>
+      <AuthShell kicker="Company Invitation" title="Verifying your invitation">
+        <div style={{ display:'flex', justifyContent:'center', padding:'2.5rem 0' }}>
+          <div className="spinner" style={{ width:32, height:32 }}/>
+        </div>
+      </AuthShell>
     )
   }
 
-  /* ── Invitation code entry (when no ?token= in URL) ──── */
+  /* ── Invitation code entry (when no ?token= in URL) ─────── */
   if (!urlToken && !submittedCode) {
     return (
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', padding:'2rem' }}>
-        <div className={styles.card} style={{ maxWidth:420, width:'100%', padding:'2.5rem' }}>
-          <div className={styles.brandMark} style={{ justifyContent:'center', marginBottom:'1.25rem' }}>
-            <div className={styles.logoBox}>R</div>
-            <h1 className={styles.brandName} style={{ fontSize:'1.3rem' }}>ResolveDesk</h1>
+      <AuthShell
+        kicker="Company Invitation"
+        title={<>Accept your <em>invitation</em></>}
+        subtitle="Paste the secure invitation code from your ResolveDesk email, or paste the full invitation link."
+      >
+        <h2 className={styles.cardTitle}>Enter Invitation Code</h2>
+        <p className={styles.cardSub}>Your company and role will be verified automatically.</p>
+        {inviteError && (
+          <div className={styles.errorBox}>
+            <AlertCircle size={15} style={{ flexShrink:0 }}/>
+            <span>{inviteError}</span>
           </div>
-          <h2 style={{ textAlign:'center', marginBottom:'.4rem' }}>Enter Invitation Code</h2>
-          <p style={{ color:'var(--color-text-muted)', fontSize:'.85rem', textAlign:'center', marginBottom:'1.5rem' }}>
-            Paste the invitation code from your ResolveDesk invitation email, or paste the full invitation link.
-          </p>
-          {inviteError && (
-            <div className={styles.errorBox} style={{ marginBottom:'1rem' }}>
-              <AlertCircle size={15} style={{ flexShrink:0 }}/>
-              <span>{inviteError}</span>
-            </div>
-          )}
-          <form onSubmit={verifyCode} style={{ display:'flex', flexDirection:'column', gap:'.85rem' }}>
-            <div className="form-group">
-              <label className="form-label">Invitation Code</label>
-              <input
-                className="form-input"
-                placeholder="Paste code or invitation link"
-                value={code}
-                onChange={e => setCode(e.target.value)}
-                autoFocus
-                autoComplete="off"
-              />
-            </div>
-            <button type="submit" className="btn btn-primary w-full" style={{ justifyContent:'center' }} disabled={!code.trim() || loadingInfo}>
-              {loadingInfo ? <><span className="spinner" style={{ width:14, height:14 }}/> Verifying…</> : 'Verify Invitation'}
-            </button>
-          </form>
-          <p className={styles.note} style={{ marginTop:'1.25rem', textAlign:'center' }}>
-            <Link to="/login" style={{ color:'var(--color-primary)', fontWeight:600 }}>Back to Sign In</Link>
-          </p>
-        </div>
-      </div>
+        )}
+        <form onSubmit={verifyCode} style={{ display:'flex', flexDirection:'column', gap:'.8rem' }}>
+          <div className="form-group">
+            <label className="form-label">Invitation Code</label>
+            <input
+              className="form-input"
+              placeholder="Paste code or invitation link"
+              value={code}
+              onChange={e => setCode(e.target.value)}
+              autoFocus
+              autoComplete="off"
+            />
+          </div>
+          <button type="submit" className="btn btn-primary w-full" style={{ justifyContent:'center', background:'#0A1B33', borderColor:'#0A1B33' }} disabled={!code.trim()}>
+            Verify Invitation
+          </button>
+        </form>
+        <p className={styles.note} style={{ marginTop:'1.1rem' }}>
+          <Link to="/login" style={{ color:'#B8860B', fontWeight:600 }}>Back to Sign In</Link>
+        </p>
+      </AuthShell>
     )
   }
 
+  /* ── Invalid / expired / used invitation ────────────────── */
   if (inviteError) {
     return (
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', padding:'2rem', textAlign:'center' }}>
-        <div className={styles.card} style={{ maxWidth:420, width:'100%', padding:'2.5rem' }}>
-          <Shield size={48} style={{ color:'var(--color-danger)', margin:'0 auto 1rem' }}/>
-          <h2>Invalid Invitation</h2>
-          <p style={{ color:'var(--color-text-muted)', marginTop:'.5rem', fontSize:'.9rem' }}>{inviteError}</p>
+      <AuthShell kicker="Company Invitation" title="Invitation unavailable">
+        <div style={{ textAlign:'center', padding:'1rem 0' }}>
+          <Shield size={44} style={{ color:'#DC2626', margin:'0 auto 1rem' }}/>
+          <h2 className={styles.cardTitle}>Invalid Invitation</h2>
+          <p style={{ color:'#64748B', marginTop:'.5rem', fontSize:'.9rem' }}>{inviteError}</p>
           <p className={styles.note} style={{ marginTop:'1.25rem' }}>
-            <Link to="/invite" style={{ color:'var(--color-primary)', fontWeight:600 }}>Try a different code</Link>
+            <Link to="/invite" style={{ color:'#B8860B', fontWeight:600 }}>Try a different code</Link>
             {' · '}
-            <Link to="/login" style={{ color:'var(--color-primary)', fontWeight:600 }}>Back to Sign In</Link>
+            <Link to="/login" style={{ color:'#B8860B', fontWeight:600 }}>Back to Sign In</Link>
           </p>
         </div>
-      </div>
+      </AuthShell>
     )
   }
 
-  /* ── Registration form ────────────────────────────────── */
+  /* ── Registration form ──────────────────────────────────── */
   return (
-    <div className={styles.page}>
-      <div className={styles.left}>
-        <div className={styles.leftContent}>
-          <div className={styles.brandMark}>
-            <div className={styles.logoBox}>R</div>
-            <h1 className={styles.brandName}>ResolveDesk</h1>
-          </div>
-          <h2 className={styles.tagline}>Accept Your<br/>Invitation</h2>
-          <p className={styles.sub}>
-            Complete your registration to join {invite.companyName} on ResolveDesk.
-          </p>
+    <AuthShell
+      kicker={`Invitation · ${invite.companyName}`}
+      title={<>Join <em>{invite.companyName}</em></>}
+      subtitle={`You've been invited as ${ROLE_LABEL[invite.role] || invite.role}. Complete your details below.`}
+    >
+      <h2 className={styles.cardTitle}>Complete Registration</h2>
+      <p className={styles.cardSub}>Your company and role are set by your administrator and cannot be changed.</p>
+
+      {error && (
+        <div className={styles.errorBox}>
+          <AlertCircle size={15} style={{ flexShrink: 0 }}/>
+          <span>{error}</span>
         </div>
-      </div>
+      )}
 
-      <div className={styles.right}>
-        <div className={styles.card}>
-          <h2 className={styles.cardTitle}>Join {invite.companyName}</h2>
-          <p className={styles.cardSub}>
-            You've been invited as <strong>{invite.role?.replace('_',' ')}</strong>
-          </p>
-
-          {/* Invitation summary */}
-          <div style={{ background:'var(--color-surface-alt, #F8F6EF)', border:'1px solid var(--color-border)', borderRadius:'var(--radius-sm)', padding:'.85rem 1rem', marginBottom:'1.25rem', fontSize:'.83rem' }}>
-            <div style={{ display:'flex', alignItems:'center', gap:'.5rem', color:'var(--color-text-muted)', marginBottom:'.35rem' }}>
-              <Mail size={13}/> {invite.email}
-            </div>
-            <div style={{ display:'flex', alignItems:'center', gap:'.5rem', color:'var(--color-text-muted)', marginBottom:'.35rem' }}>
-              <Building2 size={13}/> {invite.companyName}
-            </div>
-            <div style={{ display:'flex', alignItems:'center', gap:'.5rem', color:'var(--color-text-muted)' }}>
-              <Clock size={13}/> Expires {new Date(invite.expiresAt).toLocaleDateString()}
-            </div>
+      <form onSubmit={handlePasswordRegister} style={{ display:'flex', flexDirection:'column', gap:'.8rem' }}>
+        {/* Verified invitation fields — read only */}
+        <div className="form-group">
+          <label className="form-label">Invitation Code</label>
+          <div style={{ position:'relative' }}>
+            <KeyRound size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className={`form-input ${styles.readonlyField}`} style={{ paddingLeft:'2.3rem', fontFamily:'monospace', fontSize:'.82rem' }} value={token} readOnly/>
           </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Company Name</label>
+          <div style={{ position:'relative' }}>
+            <Building2 size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className={`form-input ${styles.readonlyField}`} style={{ paddingLeft:'2.3rem' }} value={invite.companyName} readOnly/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Assigned Role</label>
+          <div style={{ position:'relative' }}>
+            <BadgeCheck size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className={`form-input ${styles.readonlyField}`} style={{ paddingLeft:'2.3rem' }} value={ROLE_LABEL[invite.role] || invite.role} readOnly/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Email Address</label>
+          <div style={{ position:'relative' }}>
+            <Mail size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className={`form-input ${styles.readonlyField}`} style={{ paddingLeft:'2.3rem' }} type="email" value={invite.email} readOnly/>
+          </div>
+        </div>
 
-          {error && (
-            <div className={styles.errorBox}>
-              <AlertCircle size={15} style={{ flexShrink: 0 }}/>
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handlePasswordRegister} style={{ display:'flex', flexDirection:'column', gap:'.85rem' }}>
-            <div className="form-group">
-              <label className="form-label">Full Name</label>
-              <div style={{ position:'relative' }}>
-                <User size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} value={form.fullName} onChange={set('fullName')} required autoComplete="name"/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Email (invited address)</label>
-              <div style={{ position:'relative' }}>
-                <Mail size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }} />
-                <input className="form-input" style={{ paddingLeft:'2.3rem', background:'var(--color-surface-alt, #F8F6EF)' }} type="email" value={invite.email} readOnly/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Phone Number</label>
-              <div style={{ position:'relative' }}>
-                <Phone size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} type="tel" placeholder="+1 555 000 0000" value={form.phoneNumber} onChange={set('phoneNumber')} autoComplete="tel"/>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Password</label>
-              <div style={{ position:'relative' }}>
-                <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem', paddingRight:'2.5rem' }} type={showPass ? 'text' : 'password'} placeholder="Min. 8 characters" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password"/>
-                <button type="button" onClick={() => setShowPass(s => !s)}
-                  style={{ position:'absolute', right:'.75rem', top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--color-text-muted)', cursor:'pointer', padding:0 }}>
-                  {showPass ? <EyeOff size={15}/> : <Eye size={15}/>}
-                </button>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Confirm Password</label>
-              <div style={{ position:'relative' }}>
-                <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--color-text-muted)', pointerEvents:'none' }}/>
-                <input className="form-input" style={{ paddingLeft:'2.3rem' }} type={showPass ? 'text' : 'password'} placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password"/>
-              </div>
-            </div>
-            <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.25rem' }}>
-              {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Creating account…</> : 'Create Account & Join'}
+        {/* User-provided fields */}
+        <div className="form-group">
+          <label className="form-label">Full Name</label>
+          <div style={{ position:'relative' }}>
+            <User size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} value={form.fullName} onChange={set('fullName')} required autoComplete="name"/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Mobile Number</label>
+          <div style={{ position:'relative' }}>
+            <Phone size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} type="tel" placeholder="+1 555 000 0000" value={form.phoneNumber} onChange={set('phoneNumber')} autoComplete="tel"/>
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Create Password</label>
+          <div style={{ position:'relative' }}>
+            <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem', paddingRight:'2.5rem' }} type={showPass ? 'text' : 'password'} placeholder="Min. 8 characters" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password"/>
+            <button type="button" onClick={() => setShowPass(s => !s)}
+              style={{ position:'absolute', right:'.75rem', top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'#94A3B8', cursor:'pointer', padding:0 }}>
+              {showPass ? <EyeOff size={15}/> : <Eye size={15}/>}
             </button>
-          </form>
-
-          <div style={{ display:'flex', alignItems:'center', gap:'.75rem', margin:'.9rem 0' }}>
-            <div style={{ flex:1, height:1, background:'var(--color-border)' }}/>
-            <span style={{ fontSize:'.78rem', color:'var(--color-text-muted)' }}>or</span>
-            <div style={{ flex:1, height:1, background:'var(--color-border)' }}/>
           </div>
-
-          <button className={styles.googleBtn} onClick={handleGoogle} disabled={busy}>
-            {busy ? <span className="spinner" style={{ width:18, height:18 }}/> : <GoogleIcon/>}
-            {busy ? 'Please wait…' : 'Continue with Google'}
-          </button>
-
-          <p className={styles.note} style={{ marginTop:'1rem' }}>
-            By registering you agree to ResolveDesk's terms. Your role and company are set by your administrator.
-          </p>
         </div>
-      </div>
-    </div>
+        <div className="form-group">
+          <label className="form-label">Re-enter Password</label>
+          <div style={{ position:'relative' }}>
+            <Lock size={15} style={{ position:'absolute', left:'.75rem', top:'50%', transform:'translateY(-50%)', color:'#94A3B8', pointerEvents:'none' }}/>
+            <input className="form-input" style={{ paddingLeft:'2.3rem' }} type={showPass ? 'text' : 'password'} placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password"/>
+          </div>
+        </div>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.2rem', background:'#0A1B33', borderColor:'#0A1B33' }}>
+          {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Creating account…</> : 'Complete Registration'}
+        </button>
+      </form>
+
+      <div className={styles.divider}>or</div>
+
+      <button className={styles.googleBtn} onClick={handleGoogle} disabled={busy}>
+        {busy ? <span className="spinner" style={{ width:18, height:18 }}/> : <GoogleIcon/>}
+        {busy ? 'Please wait…' : 'Continue with Google'}
+      </button>
+      <p className={styles.note}>
+        Google sign-in must use the invited email address ({invite.email}).
+        Expires {new Date(invite.expiresAt).toLocaleDateString()}.
+      </p>
+    </AuthShell>
   )
 }
 
