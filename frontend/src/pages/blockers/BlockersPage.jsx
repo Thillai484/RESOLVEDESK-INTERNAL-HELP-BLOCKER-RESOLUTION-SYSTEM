@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, AlertTriangle, TrendingUp, Users } from 'lucide-react'
+import { AlertTriangle, TrendingUp, Users } from 'lucide-react'
 import { blockersApi } from '../../services/api'
 import PriorityBadge from '../../components/common/PriorityBadge'
 import Pagination from '../../components/common/Pagination'
@@ -40,7 +40,7 @@ export default function BlockersPage() {
         </div>
         {isEmployee && (
           <button className="btn btn-primary" onClick={() => navigate('/blockers/new')}>
-            <Plus size={16}/> Report Blocker
+            Report Blocker
           </button>
         )}
       </div>
@@ -87,7 +87,7 @@ export default function BlockersPage() {
                       </td>
                       <td style={{ fontSize:'.85rem', color:'var(--color-text-muted)' }}>{b.affectedDepartment?.name || '—'}</td>
                       <td><PriorityBadge priority={b.priority}/></td>
-                      <td><span className={`pill ${STATUS_COLORS[b.status] || 'pill-medium'}`}>{b.status}</span></td>
+                      <td><span className={`pill ${STATUS_COLORS[b.status] || 'pill-medium'}`}>{b.status === 'RESOLVED' ? 'Completed' : b.status}</span></td>
                       <td style={{ fontSize:'.85rem' }}>{b.affectedEmployeesCount} employees</td>
                       <td style={{ fontSize:'.8rem', color:'var(--color-text-muted)' }}>{formatDate(b.startDate)}</td>
                       <td style={{ fontSize:'.85rem' }}>{b.reportedBy?.fullName}</td>

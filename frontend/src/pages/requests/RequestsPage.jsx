@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, Filter, ChevronDown } from 'lucide-react'
+import { Search, Filter, ChevronDown } from 'lucide-react'
 import { requestsApi } from '../../services/api'
 import StatusBadge from '../../components/common/StatusBadge'
 import PriorityBadge from '../../components/common/PriorityBadge'
@@ -78,7 +78,7 @@ export default function RequestsPage() {
         </div>
         {isEmployee && (
           <button className="btn btn-primary" onClick={() => navigate('/requests/new')}>
-            <Plus size={16}/> New Request
+            Add Request
           </button>
         )}
       </div>
