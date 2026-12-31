@@ -1,0 +1,67 @@
+/* ── Manager dashboard styles ─────────────────────────── */
+
+/* Shared styles */
+.statsGrid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem; margin-bottom: 1.5rem;
+}
+.statCard {
+  background: rgba(255,255,255,.96);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 16px;
+  padding: 1.3rem 1.2rem;
+  box-shadow: 0 12px 30px rgba(0,0,0,.04);
+  display: flex; align-items: center; gap: 1rem;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.statCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(0,0,0,.08);
+}
+.statIcon {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+}
+.statBody { flex: 1; }
+.statValue {
+  font-size: 1.6rem; font-weight: 700; color: #0F172A;
+  line-height: 1.1; margin-bottom: .2rem;
+}
+.statLabel {
+  font-size: .78rem; font-weight: 600; color: #64748B;
+  letter-spacing: .03em; text-transform: uppercase;
+}
+.glassCard {
+  background: rgba(255,255,255,.95);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 12px 30px rgba(0,0,0,.04);
+}
+
+/* Manager-specific */
+.actionLink {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .85rem 1rem;
+  background: rgba(255,255,255,.96);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 12px;
+  text-decoration: none; color: inherit;
+  transition: all .2s ease;
+}
+.actionLink:hover {
+  border-color: #C9A84C;
+  box-shadow: 0 8px 20px rgba(201,168,76,.12);
+  transform: translateX(4px);
+}
+.actionIcon {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: #C9A84C; background: rgba(201,168,76,.1);
+}
+
+.viewAll {
+  font-size: .82rem; font-weight: 600; color: #C9A84C;
+  text-decoration: none; transition: color .2s ease;
+}
+.viewAll:hover { color: #A8853F; }
