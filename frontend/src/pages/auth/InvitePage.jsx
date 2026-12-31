@@ -16,7 +16,7 @@ export default function InvitePage() {
   const [code, setCode] = useState('')
   const [submittedCode, setSubmittedCode] = useState('')
   const navigate = useNavigate()
-  const { registerWithInvitation, isAuthenticated } = useAuth()
+  const { registerWithInvitation, isAuthenticated, user, logout } = useAuth()
 
   // Accept either a raw code or a full invitation link containing ?token=
   const token = urlToken || submittedCode
@@ -30,7 +30,6 @@ export default function InvitePage() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (isAuthenticated) { navigate('/dashboard'); return }
     if (!token) { setLoadingInfo(false); return }
     setLoadingInfo(true)
     setInviteError(null)
@@ -82,6 +81,20 @@ export default function InvitePage() {
       navigate('/dashboard')
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Google sign-in failed')
+      setBusy(false)
+    }
+  }
+
+  // Existing-account acceptance: signed-in user whose email matches the invite
+  const handleExistingAccept = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      const idToken = await user.getIdToken(true)
+      await registerWithInvitation(token, { idToken })
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Could not accept invitation')
       setBusy(false)
     }
   }
@@ -150,6 +163,41 @@ export default function InvitePage() {
             <Link to="/login" style={{ color:'#B8860B', fontWeight:600 }}>Back to Sign In</Link>
           </p>
         </div>
+      </AuthShell>
+    )
+  }
+
+  /* ── Already signed in ──────────────────────────────────── */
+  if (isAuthenticated) {
+    const sameEmail = user?.email && invite.email &&
+      user.email.toLowerCase() === invite.email.toLowerCase()
+
+    return (
+      <AuthShell
+        kicker={`Invitation · ${invite.companyName}`}
+        title={sameEmail ? <>Accept your <em>invitation</em></> : 'Different account signed in'}
+        subtitle={sameEmail
+          ? `You're signed in as ${user.email}. Accept the invitation to join ${invite.companyName} as ${ROLE_LABEL[invite.role] || invite.role}.`
+          : `This invitation is for ${invite.email}, but you're signed in as ${user.email}. Sign out to continue.`}
+      >
+        {error && (
+          <div className={styles.errorBox} style={{ marginBottom:'1rem' }}>
+            <AlertCircle size={15} style={{ flexShrink:0 }}/>
+            <span>{error}</span>
+          </div>
+        )}
+        {sameEmail ? (
+          <button className="btn btn-primary w-full" style={{ justifyContent:'center', background:'#0A1B33', borderColor:'#0A1B33' }} onClick={handleExistingAccept} disabled={busy}>
+            {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Accepting…</> : `Accept Invitation as ${ROLE_LABEL[invite.role] || invite.role}`}
+          </button>
+        ) : (
+          <button className="btn btn-primary w-full" style={{ justifyContent:'center', background:'#0A1B33', borderColor:'#0A1B33' }} onClick={logout}>
+            Sign Out &amp; Continue
+          </button>
+        )}
+        <p className={styles.note}>
+          Invitation expires {new Date(invite.expiresAt).toLocaleDateString()}.
+        </p>
       </AuthShell>
     )
   }
