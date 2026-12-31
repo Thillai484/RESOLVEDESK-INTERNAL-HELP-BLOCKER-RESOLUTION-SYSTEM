@@ -1,14 +1,19 @@
-# React + Vite
+# ResolveDesk — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 18 + Vite 5 single-page application for **ResolveDesk**, deployed on **Netlify**.
 
-Currently, two official plugins are available:
+- **Live App:** https://resolvedesk-app.netlify.app
+- **Docs & Setup:** See the root [`README.md`](../README.md)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Scripts
 
-## React Compiler
+```bash
+npm install     # Install dependencies
+npm run dev     # Start local Vite dev server (http://localhost:5173)
+npm run build   # Build production bundle to dist/
+npm run preview # Preview production build locally
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Environment Variables
 
-
+Copy `.env.example` to `.env` and configure `VITE_API_BASE_URL` and `VITE_FIREBASE_*`.
