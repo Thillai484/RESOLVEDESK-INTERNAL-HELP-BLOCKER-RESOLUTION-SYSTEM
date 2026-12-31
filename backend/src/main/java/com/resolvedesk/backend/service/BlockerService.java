@@ -40,16 +40,21 @@ public class BlockerService {
     @Transactional
     public BlockerImpact create(Profile reporter, CreateBlockerDto dto) {
         Department dept = departmentRepository.findById(dto.affectedDepartmentId())
+                .filter(d -> d.getCompany().getId().equals(reporter.getCompany().getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Department", dto.affectedDepartmentId().toString()));
 
         Request related = null;
         if (dto.relatedRequestId() != null) {
-            related = requestRepository.findById(dto.relatedRequestId()).orElse(null);
+            related = requestRepository.findById(dto.relatedRequestId())
+                    .filter(r -> r.getCompany().getId().equals(reporter.getCompany().getId()))
+                    .orElse(null);
         }
 
         Profile owner = null;
         if (dto.responsibleOwnerId() != null) {
-            owner = profileRepository.findById(dto.responsibleOwnerId()).orElse(null);
+            owner = profileRepository.findById(dto.responsibleOwnerId())
+                    .filter(p -> p.getCompany().getId().equals(reporter.getCompany().getId()))
+                    .orElse(null);
         }
 
         BlockerImpact blocker = BlockerImpact.builder()
@@ -109,7 +114,7 @@ public class BlockerService {
 
     @Transactional
     public BlockerImpact updateStatus(UUID id, BlockerStatus newStatus, Profile actor) {
-        BlockerImpact blocker = getById(id);
+        BlockerImpact blocker = getByIdForCompany(id, actor.getCompany(), actor);
         blocker.setStatus(newStatus);
         if (newStatus == BlockerStatus.RESOLVED) {
             blocker.setResolvedAt(LocalDateTime.now());

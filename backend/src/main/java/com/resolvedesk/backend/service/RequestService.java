@@ -78,11 +78,13 @@ public class RequestService {
     @Transactional
     public Request create(Profile creator, CreateRequestDto dto) {
         Department dept = departmentRepository.findById(dto.departmentId())
+                .filter(d -> d.getCompany().getId().equals(creator.getCompany().getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Department", dto.departmentId().toString()));
 
         RequestCategory category = null;
         if (dto.categoryId() != null) {
             category = categoryRepository.findById(dto.categoryId())
+                    .filter(ct -> ct.getCompany().getId().equals(creator.getCompany().getId()))
                     .orElseThrow(() -> new ResourceNotFoundException("Category", dto.categoryId().toString()));
         }
 
@@ -147,7 +149,7 @@ public class RequestService {
     @Transactional
     public Request assign(UUID requestId, Profile assigner, AssignRequestDto dto) {
         Request request = getById(requestId);
-        assertSameCompany(request, assigner);
+        assertCanView(request, assigner);
         Profile agent = profileRepository.findById(dto.agentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", dto.agentId().toString()));
         boolean selfAssign = assigner.getRole() == Role.SUPPORT_AGENT
