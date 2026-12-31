@@ -51,7 +51,13 @@ public class BlockerController {
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
                                                        @RequestBody Map<String, String> body) {
-        BlockerStatus status = BlockerStatus.valueOf(body.get("status"));
+        BlockerStatus status;
+        try {
+            status = BlockerStatus.valueOf(body.get("status"));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new com.resolvedesk.backend.exception.BadRequestException(
+                    "Invalid blocker status. Allowed: ACTIVE, MITIGATED, RESOLVED, ESCALATED");
+        }
         return ResponseEntity.ok(blockerService.updateStatus(id, status, CurrentUser.get()));
     }
 

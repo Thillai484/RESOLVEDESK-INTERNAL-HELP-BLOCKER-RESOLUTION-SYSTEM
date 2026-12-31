@@ -5,6 +5,6 @@ import java.util.UUID;
 
 public record AddCommentDto(
         @NotBlank String content,
-        boolean isInternal,
+        Boolean isInternal,
         UUID parentCommentId
 ) {}

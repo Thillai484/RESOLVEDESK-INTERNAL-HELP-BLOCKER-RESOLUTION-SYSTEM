@@ -19,15 +19,18 @@ public class InvitationService {
 
     private final InvitationRepository invitationRepository;
     private final DepartmentRepository departmentRepository;
+    private final ProfileRepository profileRepository;
     private final NotificationService notificationService;
     private final EmailService emailService;
 
     public InvitationService(InvitationRepository invitationRepository,
                               DepartmentRepository departmentRepository,
+                              ProfileRepository profileRepository,
                               NotificationService notificationService,
                               EmailService emailService) {
         this.invitationRepository = invitationRepository;
         this.departmentRepository = departmentRepository;
+        this.profileRepository = profileRepository;
         this.notificationService = notificationService;
         this.emailService = emailService;
     }
@@ -49,6 +52,16 @@ public class InvitationService {
                         throw new BadRequestException(
                                 "A pending invitation already exists for " + dto.email());
                     }
+                });
+
+        // An existing active profile in this company cannot be re-invited.
+        profileRepository.findByEmailIgnoreCase(dto.email().trim())
+                .filter(p -> p.getCompany() != null
+                        && p.getCompany().getId().equals(company.getId())
+                        && Boolean.TRUE.equals(p.getIsActive()))
+                .ifPresent(p -> {
+                    throw new BadRequestException(
+                            dto.email() + " already has an active account in your company");
                 });
 
         Department dept = null;

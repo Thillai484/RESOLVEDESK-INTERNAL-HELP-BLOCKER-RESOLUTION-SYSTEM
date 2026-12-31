@@ -63,7 +63,8 @@ public class BlockerService {
                 .description(dto.description())
                 .relatedRequest(related)
                 .affectedDepartment(dept)
-                .affectedEmployeesCount(dto.affectedEmployeesCount())
+                .affectedEmployeesCount(dto.affectedEmployeesCount() != null
+                        ? dto.affectedEmployeesCount() : 0)
                 .affectedProject(dto.affectedProject())
                 .affectedProcess(dto.affectedProcess())
                 .startDate(dto.startDate())

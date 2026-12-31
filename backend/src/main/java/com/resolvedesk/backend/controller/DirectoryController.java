@@ -42,6 +42,7 @@ public class DirectoryController {
 
     /** Active support agents in the caller's company (id + name + email only). */
     @GetMapping("/agents")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<List<Map<String, Object>>> agents() {
         List<Profile> agents = profileRepository.findByCompanyAndRoleAndIsActive(
                 CurrentUser.get().getCompany(), Role.SUPPORT_AGENT, true);
@@ -58,6 +59,7 @@ public class DirectoryController {
      * agents in the caller's company (admins assign, they are not assignees).
      */
     @GetMapping("/assignable")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<Map<String, Object>>> assignable() {
         Profile me = CurrentUser.get();
         List<Profile> users = profileRepository.findByCompanyAndRoleInAndIsActive(

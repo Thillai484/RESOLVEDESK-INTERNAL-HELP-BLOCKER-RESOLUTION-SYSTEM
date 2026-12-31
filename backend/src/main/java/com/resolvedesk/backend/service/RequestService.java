@@ -189,7 +189,8 @@ public class RequestService {
     public RequestComment addComment(UUID requestId, Profile author, AddCommentDto dto) {
         Request request = getById(requestId);
         assertCanView(request, author);
-        if (dto.isInternal() && author.getRole() == Role.EMPLOYEE) {
+        boolean internal = Boolean.TRUE.equals(dto.isInternal());
+        if (internal && author.getRole() == Role.EMPLOYEE) {
             throw new AccessDeniedException("Only support staff can add internal notes");
         }
 
@@ -201,14 +202,14 @@ public class RequestService {
 
         RequestComment comment = RequestComment.builder()
                 .request(request).author(author)
-                .content(dto.content()).isInternal(dto.isInternal())
+                .content(dto.content()).isInternal(internal)
                 .parentComment(parent).build();
         RequestComment saved = commentRepository.save(comment);
 
         logHistory(request, author, "comment", null, "Comment added",
-                dto.isInternal() ? "Internal note added" : "Comment added");
+                internal ? "Internal note added" : "Comment added");
 
-        if (!dto.isInternal() && !author.getId().equals(request.getCreatedBy().getId())) {
+        if (!internal && !author.getId().equals(request.getCreatedBy().getId())) {
             notificationService.send(request.getCreatedBy(),
                     NotificationType.COMMENT_ADDED,
                     "New comment on " + request.getRequestNumber(),

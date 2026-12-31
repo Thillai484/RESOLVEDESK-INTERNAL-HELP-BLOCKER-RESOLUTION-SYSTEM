@@ -11,7 +11,7 @@ public record CreateBlockerDto(
         String description,
         UUID relatedRequestId,
         @NotNull UUID affectedDepartmentId,
-        int affectedEmployeesCount,
+        Integer affectedEmployeesCount,
         String affectedProject,
         String affectedProcess,
         LocalDate startDate,

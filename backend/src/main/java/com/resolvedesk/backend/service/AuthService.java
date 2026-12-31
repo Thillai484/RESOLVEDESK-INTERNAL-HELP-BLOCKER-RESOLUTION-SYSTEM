@@ -9,6 +9,7 @@ import com.resolvedesk.backend.model.dto.UpdateProfileDto;
 import com.resolvedesk.backend.model.entity.Company;
 import com.resolvedesk.backend.model.entity.Invitation;
 import com.resolvedesk.backend.model.entity.Profile;
+import com.resolvedesk.backend.model.entity.UserDepartment;
 import com.resolvedesk.backend.model.enums.InvitationStatus;
 import com.resolvedesk.backend.model.enums.Role;
 import com.resolvedesk.backend.repository.CompanyRepository;
@@ -17,6 +18,7 @@ import com.resolvedesk.backend.repository.InvitationRepository;
 import com.resolvedesk.backend.repository.ProfileRepository;
 import com.resolvedesk.backend.repository.RequestCategoryRepository;
 import com.resolvedesk.backend.repository.SlaPolicyRepository;
+import com.resolvedesk.backend.repository.UserDepartmentRepository;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
@@ -43,19 +45,22 @@ public class AuthService {
     private final DepartmentRepository departmentRepository;
     private final RequestCategoryRepository categoryRepository;
     private final SlaPolicyRepository slaPolicyRepository;
+    private final UserDepartmentRepository userDepartmentRepository;
 
     public AuthService(ProfileRepository profileRepository,
                        InvitationRepository invitationRepository,
                        CompanyRepository companyRepository,
                        DepartmentRepository departmentRepository,
                        RequestCategoryRepository categoryRepository,
-                       SlaPolicyRepository slaPolicyRepository) {
+                       SlaPolicyRepository slaPolicyRepository,
+                       UserDepartmentRepository userDepartmentRepository) {
         this.profileRepository = profileRepository;
         this.invitationRepository = invitationRepository;
         this.companyRepository = companyRepository;
         this.departmentRepository = departmentRepository;
         this.categoryRepository = categoryRepository;
         this.slaPolicyRepository = slaPolicyRepository;
+        this.userDepartmentRepository = userDepartmentRepository;
     }
 
     @Transactional
@@ -157,6 +162,7 @@ public class AuthService {
             }
             p.setLastLoginAt(LocalDateTime.now());
             profileRepository.save(p);
+            syncDepartment(p, invitation);
             acceptInvitation(invitation);
             return toAuthResponse(p);
         }
@@ -174,9 +180,25 @@ public class AuthService {
                 .lastLoginAt(LocalDateTime.now())
                 .build();
         profileRepository.save(profile);
+        syncDepartment(profile, invitation);
 
         acceptInvitation(invitation);
         return toAuthResponse(profile);
+    }
+
+    /** Link the invited department to the profile (if the invitation carried one). */
+    private void syncDepartment(Profile profile, Invitation invitation) {
+        if (invitation.getDepartment() == null) return;
+        boolean already = userDepartmentRepository.findByProfile(profile).stream()
+                .anyMatch(ud -> ud.getDepartment().getId()
+                        .equals(invitation.getDepartment().getId()));
+        if (!already) {
+            userDepartmentRepository.save(UserDepartment.builder()
+                    .profile(profile)
+                    .department(invitation.getDepartment())
+                    .isPrimary(true)
+                    .build());
+        }
     }
 
     /**
