@@ -76,11 +76,6 @@ export default function RequestsPage() {
               : isEmployee ? 'Your support requests' : 'All support requests'}
           </p>
         </div>
-        {isEmployee && !history && (
-          <button className="btn btn-primary" onClick={() => navigate('/requests/new')}>
-            Add Request
-          </button>
-        )}
       </div>
 
       {/* Filters */}
