@@ -60,6 +60,7 @@ export const requestsApi = {
 // ── Directory (any authenticated user) ────────────────────────────────────────
 export const directoryApi = {
   agents:           ()   => api.get('/directory/agents'),
+  assignable:       ()   => api.get('/directory/assignable'),
   myDepartments:    ()   => api.get('/directory/my-departments'),
   departmentMembers:(id) => api.get('/directory/department-members', { params: { departmentId: id } }),
 }

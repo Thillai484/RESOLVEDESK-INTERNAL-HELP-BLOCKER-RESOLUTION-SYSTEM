@@ -53,6 +53,31 @@ public class DirectoryController {
         return ResponseEntity.ok(result);
     }
 
+    /**
+     * Users eligible for request assignment: active managers and support
+     * agents in the caller's company (admins assign, they are not assignees).
+     */
+    @GetMapping("/assignable")
+    public ResponseEntity<List<Map<String, Object>>> assignable() {
+        Profile me = CurrentUser.get();
+        List<Profile> users = profileRepository.findByCompanyAndRoleInAndIsActive(
+                me.getCompany(),
+                java.util.List.of(Role.MANAGER, Role.SUPPORT_AGENT),
+                true);
+        List<Map<String, Object>> result = users.stream()
+                .sorted(java.util.Comparator.comparing(Profile::getFullName,
+                        java.util.Comparator.nullsLast(String::compareTo)))
+                .map(p -> {
+                    Map<String, Object> m = new java.util.HashMap<String, Object>();
+                    m.put("id", p.getId());
+                    m.put("fullName", p.getFullName());
+                    m.put("email", p.getEmail());
+                    m.put("role", p.getRole().name());
+                    return m;
+                }).toList();
+        return ResponseEntity.ok(result);
+    }
+
     /** Departments the caller belongs to (managers use this for scoping). */
     @GetMapping("/my-departments")
     public ResponseEntity<List<Map<String, Object>>> myDepartments() {

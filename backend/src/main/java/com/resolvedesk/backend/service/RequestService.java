@@ -150,19 +150,16 @@ public class RequestService {
     public Request assign(UUID requestId, Profile assigner, AssignRequestDto dto) {
         Request request = getById(requestId);
         assertCanView(request, assigner);
+        if (assigner.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException("Only administrators can assign requests");
+        }
         Profile agent = profileRepository.findById(dto.agentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", dto.agentId().toString()));
-        boolean selfAssign = assigner.getRole() == Role.SUPPORT_AGENT
-                && agent.getId().equals(assigner.getId());
-        if (!selfAssign && assigner.getRole() != Role.ADMIN && assigner.getRole() != Role.MANAGER) {
-            throw new AccessDeniedException("Only managers and administrators can assign requests");
-        }
-        if (selfAssign && request.getAssignedTo() != null) {
-            throw new BadRequestException("Request is already assigned");
-        }
-        if (agent.getRole() != Role.SUPPORT_AGENT || !agent.getIsActive()
+        boolean assignableRole = agent.getRole() == Role.SUPPORT_AGENT
+                || agent.getRole() == Role.MANAGER;
+        if (!assignableRole || !agent.getIsActive()
                 || !agent.getCompany().getId().equals(assigner.getCompany().getId())) {
-            throw new BadRequestException("Assignee must be an active support agent in your company");
+            throw new BadRequestException("Assignee must be an active manager or support agent in your company");
         }
 
         // Deactivate previous assignment

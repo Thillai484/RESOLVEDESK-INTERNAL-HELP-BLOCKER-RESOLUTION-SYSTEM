@@ -60,8 +60,8 @@ export default function RequestDetail() {
 
   useEffect(() => {
     load()
-    if (isAgent || isAdmin || isManager) {
-      directoryApi.agents()
+    if (isAdmin) {
+      directoryApi.assignable()
         .then(r => setAgents(r.data || []))
         .catch(() => {})
     }
@@ -102,16 +102,6 @@ export default function RequestDetail() {
       success('Request assigned')
     } catch (err) {
       showError(err.response?.data?.message || 'Assignment failed')
-    }
-  }
-
-  const handleAccept = async () => {
-    try {
-      await requestsApi.assign(id, { agentId: profile.id, notes: 'Accepted by agent' })
-      await load()
-      success('Request accepted')
-    } catch (err) {
-      showError(err.response?.data?.message || 'Could not accept request')
     }
   }
 
@@ -243,22 +233,17 @@ export default function RequestDetail() {
             </div>
           )}
 
-          {/* Accept (agent self-assign on unassigned request) */}
-          {isAgent && !request.assignedTo && request.status === 'NEW' && (
-            <div className="card">
-              <button className="btn btn-primary w-full" onClick={handleAccept}>
-                Accept Request
-              </button>
-            </div>
-          )}
-
-          {/* Assign */}
-          {(isAdmin || isManager) && (
+          {/* Assign (admin only — chooses manager or agent based on the problem) */}
+          {isAdmin && (
             <div className="card">
               <p className="form-label" style={{ marginBottom:'.5rem' }}>Assign To</p>
               <select className="form-input form-select" value={request.assignedTo?.id || ''} onChange={handleAssign}>
                 <option value="">Unassigned</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.fullName}</option>)}
+                {agents.map(a => (
+                  <option key={a.id} value={a.id}>
+                    {a.fullName} — {ROLE_LABEL[a.role] || a.role}
+                  </option>
+                ))}
               </select>
             </div>
           )}

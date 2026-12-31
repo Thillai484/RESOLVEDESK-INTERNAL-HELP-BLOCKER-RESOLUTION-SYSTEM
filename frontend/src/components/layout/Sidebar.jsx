@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Ticket, AlertTriangle, Bell, Users,
   Building2, BarChart3, Settings, Shield, ChevronLeft,
@@ -59,8 +59,22 @@ const NAV_ITEMS = {
   ],
 }
 
+/** Exact pathname + query-param match so sibling items never co-highlight. */
+function itemActive(location, to) {
+  const [path, query] = to.split('?')
+  if (location.pathname !== path) return false
+  const itemParams = query ? Object.fromEntries(new URLSearchParams(query)) : {}
+  const locParams  = Object.fromEntries(new URLSearchParams(location.search))
+  const keys = new Set([...Object.keys(itemParams), ...Object.keys(locParams)])
+  for (const k of keys) {
+    if (itemParams[k] !== locParams[k]) return false
+  }
+  return true
+}
+
 export default function Sidebar({ collapsed, onToggle }) {
   const { profile } = useAuth()
+  const location = useLocation()
   const items = NAV_ITEMS[profile?.role] || []
 
   return (
@@ -82,9 +96,7 @@ export default function Sidebar({ collapsed, onToggle }) {
           <NavLink
             key={to}
             to={to}
-            className={({ isActive }) =>
-              `${styles.navItem} ${isActive ? styles.active : ''}`
-            }
+            className={`${styles.navItem} ${itemActive(location, to) ? styles.active : ''}`}
             title={collapsed ? label : undefined}
           >
             <Icon size={20} />

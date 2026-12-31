@@ -24,6 +24,7 @@ export default function VoiceRecordingList({ requestId }) {
   const [recordings, setRecordings] = useState([])
   const [loading,    setLoading]    = useState(true)
   const [playingId,  setPlayingId]  = useState(null)
+  const [playError,  setPlayError]  = useState(null) // { recId, message }
   const [progress,   setProgress]   = useState({ current: 0, duration: 0 })
   const audioRef = useRef(null)
 
@@ -45,8 +46,10 @@ export default function VoiceRecordingList({ requestId }) {
   const togglePlay = (rec) => {
     if (playingId === rec.id) { stopAudio(); return }
     audioRef.current?.pause()
+    setPlayError(null)
 
     const audio = new Audio(rec.downloadUrl)
+    audio.preload = 'metadata'
     audioRef.current = audio
     audio.ontimeupdate = () => setProgress({
       current: audio.currentTime,
@@ -54,7 +57,19 @@ export default function VoiceRecordingList({ requestId }) {
     })
     audio.onloadedmetadata = () => setProgress(p => ({ ...p, duration: audio.duration || p.duration }))
     audio.onended = stopAudio
-    audio.play().catch(() => setPlayingId(null))
+    audio.onerror = () => {
+      stopAudio()
+      setPlayError({
+        recId: rec.id,
+        message: rec.downloadUrl
+          ? 'This recording could not be played — the audio file may be missing or in an unsupported format.'
+          : 'This recording has no audio file attached.',
+      })
+    }
+    audio.play().catch(() => {
+      stopAudio()
+      setPlayError({ recId: rec.id, message: 'Playback was blocked by the browser. Please try again.' })
+    })
     setProgress({ current: 0, duration: rec.durationSeconds || 0 })
     setPlayingId(rec.id)
   }
@@ -135,6 +150,11 @@ export default function VoiceRecordingList({ requestId }) {
                     <FileText size={12}/> Transcript
                   </span>
                   {rec.transcription}
+                </div>
+              )}
+              {playError?.recId === rec.id && (
+                <div style={{ fontSize: '.78rem', color: 'var(--color-danger)', marginTop: '.3rem' }}>
+                  {playError.message}
                 </div>
               )}
               {rec.transcriptionStatus === 'PENDING' && (

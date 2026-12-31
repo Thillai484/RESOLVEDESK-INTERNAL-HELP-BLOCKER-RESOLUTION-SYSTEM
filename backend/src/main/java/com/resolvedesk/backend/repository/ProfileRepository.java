@@ -25,6 +25,7 @@ public interface ProfileRepository extends JpaRepository<Profile, UUID> {
     List<Profile> findByCompanyAndRoleAndIsActive(Company company, Role role, boolean isActive);
     boolean existsByCompanyAndRoleAndIsActiveTrue(Company company, Role role);
     List<Profile> findByCompanyAndIsActive(Company company, boolean isActive);
+    List<Profile> findByCompanyAndRoleInAndIsActive(Company company, java.util.Collection<Role> roles, boolean isActive);
     Page<Profile> findByCompany(Company company, Pageable pageable);
     long countByCompanyAndIsActive(Company company, boolean isActive);
     long countByCompany(Company company);

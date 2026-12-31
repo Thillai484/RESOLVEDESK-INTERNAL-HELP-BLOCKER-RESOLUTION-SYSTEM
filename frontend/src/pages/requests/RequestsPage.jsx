@@ -36,7 +36,7 @@ export default function RequestsPage() {
     if (status)         params.status   = status
     if (priority)       params.priority = priority
     if (statusesParam)      params.statuses = statusesParam
-    else if (history)       params.statuses = 'RESOLVED,CLOSED,CANCELLED'
+    // history=1 shows ALL of the user's requests (no status filter)
     if (mine && isAgent) params.mine    = true
     requestsApi.list(params)
       .then(r => { setRequests(r.data.content); setTotal(r.data.totalElements) })
