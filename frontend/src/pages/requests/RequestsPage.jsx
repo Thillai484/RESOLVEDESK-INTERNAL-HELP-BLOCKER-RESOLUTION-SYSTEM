@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 
 const STATUSES  = ['NEW','ASSIGNED','IN_PROGRESS','WAITING_FOR_EMPLOYEE','RESOLVED','CLOSED','REOPENED','CANCELLED']
 const PRIORITIES = ['LOW','MEDIUM','HIGH','CRITICAL']
+const ROLE_LABEL = { ADMIN:'Admin', MANAGER:'Manager', SUPPORT_AGENT:'Support Agent', EMPLOYEE:'Employee' }
 
 export default function RequestsPage() {
   const { isEmployee, isAgent } = useAuth()
@@ -140,7 +141,18 @@ export default function RequestsPage() {
                       <td style={{ color:'var(--color-text-muted)', fontSize:'.85rem' }}>{r.department?.name || '—'}</td>
                       <td><PriorityBadge priority={r.priority}/></td>
                       <td><StatusBadge status={r.status}/></td>
-                      <td style={{ color:'var(--color-text-muted)', fontSize:'.85rem' }}>{r.assignedTo?.fullName || <span style={{ color:'var(--color-text-light)', fontStyle:'italic' }}>Unassigned</span>}</td>
+                      <td style={{ color:'var(--color-text-muted)', fontSize:'.85rem' }}>
+                        {r.assignedTo ? (
+                          <span>
+                            {r.assignedTo.fullName}
+                            <span style={{ display:'block', fontSize:'.72rem', color:'var(--color-text-light)' }}>
+                              {ROLE_LABEL[r.assignedTo.role] || r.assignedTo.role}
+                            </span>
+                          </span>
+                        ) : (
+                          <span style={{ color:'var(--color-text-light)', fontStyle:'italic' }}>Unassigned</span>
+                        )}
+                      </td>
                       <td style={{ color:'var(--color-text-muted)', fontSize:'.8rem', whiteSpace:'nowrap' }}>{formatDateTime(r.createdAt)}</td>
                     </tr>
                   ))}

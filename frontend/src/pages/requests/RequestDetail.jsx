@@ -14,6 +14,8 @@ import AttachmentList from '../../components/common/AttachmentList'
 import VoiceRecorder from '../../components/common/VoiceRecorder'
 import VoiceRecordingList from '../../components/common/VoiceRecordingList'
 
+const ROLE_LABEL = { ADMIN:'Admin', MANAGER:'Manager', SUPPORT_AGENT:'Support Agent', EMPLOYEE:'Employee' }
+
 const VALID_NEXT = {
   NEW: ['ASSIGNED','CANCELLED'],
   ASSIGNED: ['IN_PROGRESS','CANCELLED'],
@@ -327,6 +329,9 @@ export default function RequestDetail() {
             <p style={{ fontWeight:600, marginBottom:'.85rem', fontSize:'.9rem' }}>Details</p>
             {[
               { label:'Created by', value: request.createdBy?.fullName },
+              { label:'Assigned to', value: request.assignedTo
+                  ? `${request.assignedTo.fullName} (${ROLE_LABEL[request.assignedTo.role] || request.assignedTo.role})`
+                  : 'Unassigned' },
               { label:'Department', value: request.department?.name },
               { label:'Category',   value: request.category?.name || '—' },
               { label:'Due Date',   value: formatDateTime(request.dueDate) },
