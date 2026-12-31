@@ -4,12 +4,19 @@ import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class EmailService {
@@ -18,6 +25,7 @@ public class EmailService {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a");
 
     private final JavaMailSender mailSender;
+    private final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${spring.mail.host:}")
     private String smtpHost;
@@ -28,31 +36,41 @@ public class EmailService {
     @Value("${app.base-url:http://localhost:5173}")
     private String appBaseUrl;
 
+    @Value("${app.resend-api-key:}")
+    private String resendApiKey;
+
+    @Value("${app.brevo-api-key:}")
+    private String brevoApiKey;
+
     public EmailService(JavaMailSender mailSender) {
         this.mailSender = mailSender;
     }
 
     public boolean isConfigured() {
-        return smtpHost != null && !smtpHost.isBlank()
+        boolean hasHttpProvider = (resendApiKey != null && !resendApiKey.isBlank())
+                || (brevoApiKey != null && !brevoApiKey.isBlank());
+        boolean hasSmtp = smtpHost != null && !smtpHost.isBlank()
                 && fromAddress != null && !fromAddress.isBlank();
+        return hasHttpProvider || hasSmtp;
     }
 
     /**
      * Sends an invitation email. Returns true on success.
-     * Throws RuntimeException when SMTP is not configured or delivery fails —
-     * callers must NOT pretend the email was sent.
+     * Prefers HTTPS email APIs (Resend / Brevo) when configured (works on Railway
+     * and hosts that block outbound SMTP ports 25/465/587), falling back to SMTP.
      */
     public boolean sendInvitation(String toEmail, String fullName, String token,
                                   String companyName, String roleName,
                                   LocalDateTime expiresAt) {
         if (!isConfigured()) {
             throw new IllegalStateException(
-                    "Email service is not configured (SMTP_HOST / SMTP_USERNAME missing)");
+                    "Email service is not configured (set RESEND_API_KEY, BREVO_API_KEY, or SMTP_* vars)");
         }
 
         String link = appBaseUrl.replaceAll("/+$", "") + "/invite?token=" + token;
         String roleLabel = roleName.replace('_', ' ');
         String expiry = expiresAt.format(FMT);
+        String subject = "You're invited to join " + companyName + " on ResolveDesk";
 
         String text =
                 "Hi " + fullName + ",\n\n" +
@@ -98,18 +116,78 @@ public class EmailService {
                 escapeHtml(fullName), escapeHtml(companyName), escapeHtml(companyName),
                 escapeHtml(roleLabel), escapeHtml(token), link, expiry, link, link);
 
+        if (resendApiKey != null && !resendApiKey.isBlank()) {
+            return sendViaResend(toEmail, subject, text, html);
+        }
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) {
+            return sendViaBrevo(toEmail, fullName, subject, text, html);
+        }
+        return sendViaSmtp(toEmail, subject, text, html);
+    }
+
+    private boolean sendViaResend(String toEmail, String subject, String text, String html) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(resendApiKey.trim());
+            Map<String, Object> body = Map.of(
+                    "from", fromAddress,
+                    "to", List.of(toEmail),
+                    "subject", subject,
+                    "text", text,
+                    "html", html
+            );
+            restTemplate.exchange("https://api.resend.com/emails", HttpMethod.POST,
+                    new HttpEntity<>(body, headers), String.class);
+            log.info("Invitation email sent via Resend to {}", toEmail);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to send invitation email via Resend to {}: {}", toEmail, e.getMessage());
+            throw new RuntimeException("Resend delivery failed: " + e.getMessage(), e);
+        }
+    }
+
+    private boolean sendViaBrevo(String toEmail, String toName, String subject, String text, String html) {
+        try {
+            String senderEmail = fromAddress;
+            String senderName = "ResolveDesk";
+            if (fromAddress.contains("<") && fromAddress.contains(">")) {
+                senderName = fromAddress.substring(0, fromAddress.indexOf('<')).trim();
+                senderEmail = fromAddress.substring(fromAddress.indexOf('<') + 1, fromAddress.indexOf('>')).trim();
+            }
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("api-key", brevoApiKey.trim());
+            Map<String, Object> body = Map.of(
+                    "sender", Map.of("name", senderName.isBlank() ? "ResolveDesk" : senderName, "email", senderEmail),
+                    "to", List.of(Map.of("email", toEmail, "name", toName == null ? toEmail : toName)),
+                    "subject", subject,
+                    "textContent", text,
+                    "htmlContent", html
+            );
+            restTemplate.exchange("https://api.brevo.com/v3/smtp/email", HttpMethod.POST,
+                    new HttpEntity<>(body, headers), String.class);
+            log.info("Invitation email sent via Brevo to {}", toEmail);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to send invitation email via Brevo to {}: {}", toEmail, e.getMessage());
+            throw new RuntimeException("Brevo delivery failed: " + e.getMessage(), e);
+        }
+    }
+
+    private boolean sendViaSmtp(String toEmail, String subject, String text, String html) {
         try {
             MimeMessage mime = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
             helper.setFrom(fromAddress);
             helper.setTo(toEmail);
-            helper.setSubject("You're invited to join " + companyName + " on ResolveDesk");
+            helper.setSubject(subject);
             helper.setText(text, html);
             mailSender.send(mime);
-            log.info("Invitation email sent to {}", toEmail);
+            log.info("Invitation email sent via SMTP to {}", toEmail);
             return true;
         } catch (Exception e) {
-            log.error("Failed to send invitation email to {}: {}", toEmail, e.getMessage());
+            log.error("Failed to send invitation email via SMTP to {}: {}", toEmail, e.getMessage());
             throw new RuntimeException("Email delivery failed: " + e.getMessage(), e);
         }
     }

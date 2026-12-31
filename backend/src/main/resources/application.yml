@@ -46,6 +46,9 @@ spring:
           auth: true
           starttls:
             enable: true
+          connectiontimeout: 8000
+          timeout: 8000
+          writetimeout: 8000
 
   # ── File Upload ───────────────────────────────────────────────────────────────
   servlet:
@@ -81,6 +84,9 @@ app:
   base-url: ${APP_BASE_URL:http://localhost:5173}
   # Sender address for outgoing mail — must be a domain verified with your provider
   mail-from: ${APP_MAIL_FROM:${SMTP_USERNAME:}}
+  # Optional HTTPS email API keys (preferred on hosts like Railway that block SMTP ports)
+  resend-api-key: ${RESEND_API_KEY:}
+  brevo-api-key: ${BREVO_API_KEY:}
   # Secret required to provision a new company + first admin via /setup/company.
   # MUST be set in production — leave unset to disable company provisioning.
   bootstrap-key: ${APP_BOOTSTRAP_KEY:}
