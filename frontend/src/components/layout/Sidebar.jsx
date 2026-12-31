@@ -60,8 +60,8 @@ const NAV_ITEMS = {
   EMPLOYEE: [
     { to: '/employee/dashboard',   icon: LayoutDashboard, label: 'Dashboard'            },
     { to: '/requests/new',         icon: FileText,        label: 'Create Request'       },
-    { to: '/requests',             icon: Ticket,          label: 'My Requests'          },
     { to: '/blockers/new',         icon: AlertTriangle,   label: 'Report Blocker'       },
+    { to: '/requests',             icon: Ticket,          label: 'My Requests'          },
     { to: '/blockers',             icon: ClipboardList,   label: 'My Blockers'          },
     { to: '/requests?history=1',   icon: Clock,           label: 'Request History'      },
     { to: '/notifications',        icon: Bell,            label: 'Notifications'        },

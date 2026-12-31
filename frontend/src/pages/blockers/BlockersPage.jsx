@@ -6,13 +6,11 @@ import PriorityBadge from '../../components/common/PriorityBadge'
 import Pagination from '../../components/common/Pagination'
 import { formatDate } from '../../utils/formatters'
 import StatCard from '../../components/common/StatCard'
-import { useAuth } from '../../context/AuthContext'
 
 const STATUS_COLORS = { ACTIVE:'pill-critical', ESCALATED:'pill-high', MITIGATED:'pill-medium', RESOLVED:'pill-resolved' }
 
 export default function BlockersPage() {
   const navigate = useNavigate()
-  const { isEmployee } = useAuth()
   const [blockers, setBlockers]  = useState([])
   const [analysis, setAnalysis]  = useState(null)
   const [page,     setPage]      = useState(0)
@@ -38,11 +36,6 @@ export default function BlockersPage() {
           <h1 className="page-title">Blockers</h1>
           <p className="page-subtitle">Track and resolve workplace blockers</p>
         </div>
-        {isEmployee && (
-          <button className="btn btn-primary" onClick={() => navigate('/blockers/new')}>
-            Report Blocker
-          </button>
-        )}
       </div>
 
       {/* Impact Analysis */}
