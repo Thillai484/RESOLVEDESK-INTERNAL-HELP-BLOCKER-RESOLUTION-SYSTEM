@@ -32,9 +32,11 @@ export async function deleteFromStorage(storagePath) {
 }
 
 export const fileApi = {
-  saveAttachment:  (data)      => api.post('/files/attachments', data),
-  getAttachments:  (requestId) => api.get(`/files/attachments/request/${requestId}`),
-  deleteAttachment:(id)        => api.delete(`/files/attachments/${id}`),
-  saveVoice:       (data)      => api.post('/files/voice', data),
-  getVoice:        (requestId) => api.get(`/files/voice/request/${requestId}`),
+  saveAttachment:        (data)      => api.post('/files/attachments', data),
+  getAttachments:        (requestId) => api.get(`/files/attachments/request/${requestId}`),
+  getBlockerAttachments: (blockerId) => api.get(`/files/attachments/blocker/${blockerId}`),
+  deleteAttachment:      (id)        => api.delete(`/files/attachments/${id}`),
+  saveVoice:             (data)      => api.post('/files/voice', data),
+  getVoice:              (requestId) => api.get(`/files/voice/request/${requestId}`),
+  getBlockerVoice:       (blockerId) => api.get(`/files/voice/blocker/${blockerId}`),
 }

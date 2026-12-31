@@ -43,15 +43,35 @@ public class SlaController {
     @PutMapping("/policies")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SlaPolicy> upsertPolicy(@RequestBody Map<String, Object> body) {
-        Priority priority      = Priority.valueOf((String) body.get("priority"));
-        int      responseHours   = (int) body.get("responseTimeHours");
-        int      resolutionHours = (int) body.get("resolutionTimeHours");
-        boolean  workingHours    = body.containsKey("workingHoursOnly")
-                                   && Boolean.TRUE.equals(body.get("workingHoursOnly"));
+        Priority priority;
+        try {
+            priority = Priority.valueOf(String.valueOf(body.get("priority")));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new com.resolvedesk.backend.exception.BadRequestException("Invalid priority value");
+        }
+        int responseHours   = parsePositiveInt(body.get("responseTimeHours"), "responseTimeHours");
+        int resolutionHours = parsePositiveInt(body.get("resolutionTimeHours"), "resolutionTimeHours");
+        boolean workingHours = body.containsKey("workingHoursOnly")
+                               && Boolean.TRUE.equals(body.get("workingHoursOnly"));
 
         SlaPolicy saved = slaService.upsertPolicy(
                 CurrentUser.get().getCompany(),
                 priority, responseHours, resolutionHours, workingHours);
         return ResponseEntity.ok(saved);
+    }
+
+    private int parsePositiveInt(Object val, String field) {
+        if (val == null) {
+            throw new com.resolvedesk.backend.exception.BadRequestException(field + " is required");
+        }
+        try {
+            int n = Integer.parseInt(val.toString());
+            if (n < 1) {
+                throw new com.resolvedesk.backend.exception.BadRequestException(field + " must be at least 1");
+            }
+            return n;
+        } catch (NumberFormatException e) {
+            throw new com.resolvedesk.backend.exception.BadRequestException(field + " must be a valid integer");
+        }
     }
 }

@@ -48,7 +48,7 @@ public class BlockerController {
     }
 
     @PatchMapping("/{id}/status")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
                                                        @RequestBody Map<String, String> body) {
         BlockerStatus status;

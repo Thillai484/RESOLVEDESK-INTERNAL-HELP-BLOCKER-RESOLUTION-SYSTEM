@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Bell, Search, Moon, Sun, LogOut, User, Menu, X, ChevronDown } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -10,6 +10,7 @@ export default function Navbar({ onMobileMenuToggle, mobileOpen }) {
   const { profile, logout } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const navigate = useNavigate()
+  const location = useLocation()
   const [search, setSearch] = useState('')
   const [unread, setUnread] = useState(0)
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -19,7 +20,7 @@ export default function Navbar({ onMobileMenuToggle, mobileOpen }) {
     notificationsApi.unreadCount()
       .then(r => setUnread(r.data.count))
       .catch(() => {})
-  }, [])
+  }, [location.pathname])
 
   useEffect(() => {
     const handler = (e) => {

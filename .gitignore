@@ -72,3 +72,4 @@ coverage/
 *.lcov
 .nyc_output/
 uploads/
+.netlify/

@@ -129,6 +129,8 @@ public class DirectoryController {
                     m.put("email", p.getEmail());
                     m.put("role", p.getRole().name());
                     m.put("phoneNumber", p.getPhoneNumber());
+                    m.put("employeeId", p.getEmployeeId());
+                    m.put("avatarUrl", p.getAvatarUrl());
                     return m;
                 }).toList();
         return ResponseEntity.ok(result);

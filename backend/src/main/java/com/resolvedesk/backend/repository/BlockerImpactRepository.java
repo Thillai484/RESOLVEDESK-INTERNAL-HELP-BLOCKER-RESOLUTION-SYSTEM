@@ -18,6 +18,7 @@ import java.util.UUID;
 public interface BlockerImpactRepository extends JpaRepository<BlockerImpact, UUID> {
     Page<BlockerImpact> findByCompany(Company company, Pageable pageable);
     Page<BlockerImpact> findByReportedBy(Profile reportedBy, Pageable pageable);
+    Page<BlockerImpact> findByCompanyAndAffectedDepartmentIdIn(Company company, java.util.Collection<UUID> deptIds, Pageable pageable);
     Page<BlockerImpact> findByCompanyAndStatus(Company company, BlockerStatus status, Pageable pageable);
     long countByCompanyAndStatus(Company company, BlockerStatus status);
     long countByCompanyAndPriorityAndStatus(Company company, Priority priority, BlockerStatus status);

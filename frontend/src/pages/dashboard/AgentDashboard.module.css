@@ -12,7 +12,12 @@
   padding: 1.3rem 1.2rem;
   box-shadow: 0 12px 30px rgba(0,0,0,.04);
   display: flex; align-items: center; gap: 1rem;
-  transition: transform .2s ease, box-shadow .2s ease;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+}
+[data-theme="dark"] .statCard {
+  background: rgba(30,41,59,.9);
+  border-color: rgba(255,255,255,.1);
+  box-shadow: 0 12px 30px rgba(0,0,0,.3);
 }
 .statCard:hover {
   transform: translateY(-2px);
@@ -26,17 +31,27 @@
 .statValue {
   font-size: 1.6rem; font-weight: 700; color: #0F172A;
   line-height: 1.1; margin-bottom: .2rem;
+  transition: color .2s ease;
 }
+[data-theme="dark"] .statValue { color: #F1F5F9; }
 .statLabel {
   font-size: .78rem; font-weight: 600; color: #64748B;
   letter-spacing: .03em; text-transform: uppercase;
+  transition: color .2s ease;
 }
+[data-theme="dark"] .statLabel { color: #94A3B8; }
 .glassCard {
   background: rgba(255,255,255,.95);
   border: 1px solid rgba(255,255,255,.9);
   border-radius: 16px;
   padding: 1.5rem;
   box-shadow: 0 12px 30px rgba(0,0,0,.04);
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+[data-theme="dark"] .glassCard {
+  background: rgba(30,41,59,.9);
+  border-color: rgba(255,255,255,.1);
+  box-shadow: 0 12px 30px rgba(0,0,0,.3);
 }
 
 /* Agent-specific */

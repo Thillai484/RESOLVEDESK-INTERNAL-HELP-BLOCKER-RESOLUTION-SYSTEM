@@ -46,6 +46,7 @@ public class RequestService {
     private final NotificationService notificationService;
     private final SlaPolicyRepository slaPolicyRepository;
     private final UserDepartmentRepository userDepartmentRepository;
+    private final AttachmentRepository attachmentRepository;
 
     public RequestService(RequestRepository requestRepository,
                           DepartmentRepository departmentRepository,
@@ -56,7 +57,8 @@ public class RequestService {
                           ProfileRepository profileRepository,
                           NotificationService notificationService,
                           SlaPolicyRepository slaPolicyRepository,
-                          UserDepartmentRepository userDepartmentRepository) {
+                          UserDepartmentRepository userDepartmentRepository,
+                          AttachmentRepository attachmentRepository) {
         this.requestRepository = requestRepository;
         this.departmentRepository = departmentRepository;
         this.categoryRepository = categoryRepository;
@@ -67,6 +69,7 @@ public class RequestService {
         this.notificationService = notificationService;
         this.slaPolicyRepository = slaPolicyRepository;
         this.userDepartmentRepository = userDepartmentRepository;
+        this.attachmentRepository = attachmentRepository;
     }
 
     /** Departments a manager is authorized to oversee. Empty = unrestricted fallback. */
@@ -119,6 +122,14 @@ public class RequestService {
         // Skip ESCALATED_STATUS_PLACEHOLDER validation
         if (!isValidTransition(current, next)) {
             throw new BadRequestException("Invalid status transition: " + current + " → " + next);
+        }
+
+        // Require a Resolution Report PDF before a Support Agent or Manager completes a request
+        if ((next == RequestStatus.RESOLVED || next == RequestStatus.CLOSED)
+                && (actor.getRole() == Role.SUPPORT_AGENT || actor.getRole() == Role.MANAGER)
+                && !attachmentRepository.existsByRequestAndPurpose(request, "RESOLUTION")) {
+            throw new BadRequestException(
+                    "Please upload a Resolution Report PDF documenting what was solved before completing this request.");
         }
 
         String oldStatus = current.name();
@@ -198,6 +209,9 @@ public class RequestService {
         if (dto.parentCommentId() != null) {
             parent = commentRepository.findById(dto.parentCommentId())
                     .orElseThrow(() -> new ResourceNotFoundException("Comment", dto.parentCommentId().toString()));
+            if (!parent.getRequest().getId().equals(requestId)) {
+                throw new BadRequestException("Parent comment does not belong to this request");
+            }
         }
 
         RequestComment comment = RequestComment.builder()
@@ -336,6 +350,10 @@ public class RequestService {
 
     private void assertCanMutateStatus(Request request, Profile actor, RequestStatus next) {
         assertCanView(request, actor);
+        if (actor.getRole() == Role.ADMIN) {
+            throw new AccessDeniedException(
+                    "Administrators cannot change request status. Please assign the request to a Support Agent or Manager.");
+        }
         if (actor.getRole() == Role.EMPLOYEE) {
             // Employees may only reopen a resolved request they own
             boolean reopenOwn = request.getStatus() == RequestStatus.RESOLVED

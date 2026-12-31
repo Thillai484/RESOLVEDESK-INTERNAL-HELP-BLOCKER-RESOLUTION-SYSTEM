@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { AlertCircle, Mail, Lock, Eye, EyeOff, User, Phone, Building2 } from 'lucide-react'
@@ -6,7 +6,7 @@ import AuthShell from './AuthShell'
 import styles from './LoginPage.module.css'
 
 export default function AdminRegisterPage() {
-  const { registerCompany, error } = useAuth()
+  const { registerCompany, clearError } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({
     fullName: '', email: '', phoneNumber: '',
@@ -17,7 +17,17 @@ export default function AdminRegisterPage() {
   const [localError, setLocalError] = useState(null)
   const [done, setDone] = useState(false)
 
+  useEffect(() => { clearError?.() }, [clearError])
+
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+
+  const formatApiError = (err, fallback) => {
+    const valErrs = err.response?.data?.validationErrors
+    if (valErrs && Object.keys(valErrs).length) {
+      return Object.entries(valErrs).map(([k, v]) => `${k}: ${v}`).join(' · ')
+    }
+    return err.response?.data?.message || err.message || fallback
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -33,8 +43,9 @@ export default function AdminRegisterPage() {
       await registerCompany(form)
       setDone(true)
       setTimeout(() => navigate('/dashboard'), 1200)
-    } catch {}
-    finally { setBusy(false) }
+    } catch (err) {
+      setLocalError(formatApiError(err, 'Registration failed'))
+    } finally { setBusy(false) }
   }
 
   const handleGoogle = async () => {
@@ -47,11 +58,12 @@ export default function AdminRegisterPage() {
       await registerCompany({ useGoogle: true, companyName: form.companyName, phoneNumber: form.phoneNumber })
       setDone(true)
       setTimeout(() => navigate('/dashboard'), 1200)
-    } catch {}
-    finally { setBusy(false) }
+    } catch (err) {
+      setLocalError(formatApiError(err, 'Google sign-up failed'))
+    } finally { setBusy(false) }
   }
 
-  const displayError = localError || error
+  const displayError = localError
 
   return (
     <AuthShell
@@ -121,7 +133,7 @@ export default function AdminRegisterPage() {
             <input className="form-input" style={{ paddingLeft:'2.3rem' }} type={showPass ? 'text' : 'password'} placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password"/>
           </div>
         </div>
-        <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.2rem', background:'#0A1B33', borderColor:'#0A1B33' }}>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.2rem', padding:'.78rem 1.2rem' }}>
           {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Creating account…</> : 'Create Company Account'}
         </button>
       </form>

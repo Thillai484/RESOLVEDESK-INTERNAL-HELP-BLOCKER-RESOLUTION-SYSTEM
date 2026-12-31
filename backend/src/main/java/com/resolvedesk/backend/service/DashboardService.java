@@ -53,7 +53,8 @@ public class DashboardService {
         long total      = requestRepository.countByDepts(company, deptIds);
         long open       = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.NEW);
         long inProgress = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.IN_PROGRESS);
-        long resolved   = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.RESOLVED);
+        long resolved   = requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.RESOLVED)
+                        + requestRepository.countByDeptsAndStatus(company, deptIds, RequestStatus.CLOSED);
         long critical   = requestRepository.countActiveCriticalByDepts(company, deptIds, Priority.CRITICAL);
         long overdue    = requestRepository.findOverdueByCompany(company, LocalDateTime.now()).stream()
                 .filter(r -> r.getDepartment() != null && deptIds.contains(r.getDepartment().getId()))
@@ -74,7 +75,7 @@ public class DashboardService {
                 requestRepository.countDailyForDepts(company, deptIds, LocalDateTime.now().minusDays(30)));
 
         return new DashboardStatsDto(total, open, inProgress, resolved, critical, overdue,
-                totalEmp, activeEmp, depts, 0, blockers, critBlockers,
+                totalEmp, activeEmp, depts, overdue, blockers, critBlockers,
                 byStatus, byPriority, byDept, overTime);
     }
 
@@ -82,13 +83,14 @@ public class DashboardService {
         Company company = agent.getCompany();
         long assigned   = requestRepository.countByAssignedTo(agent);
         long inProgress = requestRepository.countByAssignedToAndStatus(agent, RequestStatus.IN_PROGRESS);
-        long resolved   = requestRepository.countByAssignedToAndStatus(agent, RequestStatus.RESOLVED);
+        long resolved   = requestRepository.countByAssignedToAndStatus(agent, RequestStatus.RESOLVED)
+                        + requestRepository.countByAssignedToAndStatus(agent, RequestStatus.CLOSED);
         long waiting    = requestRepository.countByAssignedToAndStatus(agent, RequestStatus.WAITING_FOR_EMPLOYEE);
         long overdue    = requestRepository.findOverdueByAgent(agent, LocalDateTime.now()).size();
         long newAssign  = requestRepository.countByAssignedToAndStatus(agent, RequestStatus.ASSIGNED);
 
         return new DashboardStatsDto(assigned, newAssign, inProgress, resolved, 0,
-                overdue, 0, 0, 0, 0, 0, 0,
+                overdue, 0, 0, 0, overdue, 0, 0,
                 Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
     }
 
@@ -96,7 +98,8 @@ public class DashboardService {
         long total      = requestRepository.countByCreatedBy(employee);
         long open       = requestRepository.countByCreatedByAndStatus(employee, RequestStatus.NEW);
         long inProgress = requestRepository.countByCreatedByAndStatus(employee, RequestStatus.IN_PROGRESS);
-        long resolved   = requestRepository.countByCreatedByAndStatus(employee, RequestStatus.RESOLVED);
+        long resolved   = requestRepository.countByCreatedByAndStatus(employee, RequestStatus.RESOLVED)
+                        + requestRepository.countByCreatedByAndStatus(employee, RequestStatus.CLOSED);
         long critical   = 0; // employees see their own requests
 
         return new DashboardStatsDto(total, open, inProgress, resolved, critical,
@@ -108,7 +111,8 @@ public class DashboardService {
         long total      = requestRepository.countByCompany(company);
         long open       = requestRepository.countByCompanyAndStatus(company, RequestStatus.NEW);
         long inProgress = requestRepository.countByCompanyAndStatus(company, RequestStatus.IN_PROGRESS);
-        long resolved   = requestRepository.countByCompanyAndStatus(company, RequestStatus.RESOLVED);
+        long resolved   = requestRepository.countByCompanyAndStatus(company, RequestStatus.RESOLVED)
+                        + requestRepository.countByCompanyAndStatus(company, RequestStatus.CLOSED);
         long critical   = requestRepository.countActiveCriticalByCompany(company);
         long overdue    = requestRepository.findOverdueByCompany(company, LocalDateTime.now()).size();
         long totalEmp   = profileRepository.countByCompany(company);
@@ -127,7 +131,7 @@ public class DashboardService {
                 requestRepository.countDailyByCompany(company, LocalDateTime.now().minusDays(30)));
 
         return new DashboardStatsDto(total, open, inProgress, resolved, critical, overdue,
-                totalEmp, activeEmp, depts, 0, blockers, critBlockers,
+                totalEmp, activeEmp, depts, overdue, blockers, critBlockers,
                 byStatus, byPriority, byDept, overTime);
     }
 

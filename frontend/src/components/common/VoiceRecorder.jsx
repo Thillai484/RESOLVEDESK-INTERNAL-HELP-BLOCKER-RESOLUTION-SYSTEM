@@ -2,9 +2,15 @@ import { useState, useRef, useEffect } from 'react'
 import { Mic, Square, Trash2, Play, Pause, Upload, CheckCircle } from 'lucide-react'
 import { uploadToStorage, fileApi } from '../../services/fileApi'
 
-const MIME_TYPE = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg'
+function getPreferredMimeType() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return ''
+  if (MediaRecorder.isTypeSupported('audio/webm')) return 'audio/webm'
+  if (MediaRecorder.isTypeSupported('audio/ogg')) return 'audio/ogg'
+  if (MediaRecorder.isTypeSupported('audio/mp4')) return 'audio/mp4'
+  return ''
+}
 
-export default function VoiceRecorder({ requestId, onSaved }) {
+export default function VoiceRecorder({ requestId, blockerId, onSaved }) {
   const [state,    setState]    = useState('idle')   // idle | recording | preview | uploading | done
   const [duration, setDuration] = useState(0)
   const [audioUrl, setAudioUrl] = useState(null)
@@ -24,17 +30,28 @@ export default function VoiceRecorder({ requestId, onSaved }) {
 
   const startRecording = async () => {
     setError(null)
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('Voice recording is not supported in this browser.')
+      return
+    }
     try {
+      const mimeType = getPreferredMimeType()
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: MIME_TYPE })
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+      const effectiveMime = mimeType || recorder.mimeType || 'audio/webm'
       chunksRef.current = []
       recorder.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data) }
       recorder.onstop = () => {
-        const b = new Blob(chunksRef.current, { type: MIME_TYPE })
+        const b = new Blob(chunksRef.current, { type: effectiveMime })
+        stream.getTracks().forEach(t => t.stop())
+        if (b.size === 0) {
+          setError('Recording was empty. Please try speaking again.')
+          setState('idle')
+          return
+        }
         setBlob(b)
         setAudioUrl(URL.createObjectURL(b))
         setState('preview')
-        stream.getTracks().forEach(t => t.stop())
       }
       recorder.start(250)
       mediaRef.current = recorder
@@ -65,19 +82,35 @@ export default function VoiceRecorder({ requestId, onSaved }) {
 
   const save = async () => {
     if (!blob) return
+    setError(null)
     setState('uploading')
     try {
-      const file = new File([blob], `voice_${Date.now()}.${MIME_TYPE.includes('webm') ? 'webm' : 'ogg'}`, { type: MIME_TYPE })
+      const type = (blob.type || 'audio/webm').split(';')[0]
+      const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm'
+      const file = new File([blob], `voice_${Date.now()}.${ext}`, { type })
+      const folder = blockerId
+        ? `blockers/${blockerId}/voice`
+        : requestId
+          ? `requests/${requestId}/voice`
+          : 'voice'
       const { storagePath, downloadUrl } = await uploadToStorage(
         file,
-        requestId ? `requests/${requestId}/voice` : 'voice',
+        folder,
         null
       )
-      await fileApi.saveVoice({ requestId, storagePath, downloadUrl, durationSeconds: duration })
+      await fileApi.saveVoice({
+        requestId: requestId || null,
+        blockerId: blockerId || null,
+        storagePath,
+        downloadUrl,
+        durationSeconds: Math.max(1, duration),
+      })
+      if (audioUrl) URL.revokeObjectURL(audioUrl)
+      setAudioUrl(null); setBlob(null); setPlaying(false)
       setState('done')
       if (onSaved) onSaved()
     } catch (err) {
-      setError('Upload failed: ' + err.message)
+      setError('Upload failed: ' + (err.response?.data?.message || err.message))
       setState('preview')
     }
   }

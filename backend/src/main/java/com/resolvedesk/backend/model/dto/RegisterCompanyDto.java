@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record RegisterCompanyDto(
-        @NotBlank String fullName,
-        @Email @NotBlank String email,
+        String fullName,
+        @Email String email,
         String phoneNumber,
         @Size(min = 8, message = "Password must be at least 8 characters") String password,
         String confirmPassword,

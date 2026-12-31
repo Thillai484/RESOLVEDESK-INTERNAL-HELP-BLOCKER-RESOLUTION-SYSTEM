@@ -255,16 +255,19 @@ CREATE INDEX idx_history_created_at ON request_history(created_at DESC);
 CREATE TABLE attachments (
     id           UUID         PRIMARY KEY DEFAULT uuid_generate_v4(),
     request_id   UUID         REFERENCES requests(id) ON DELETE CASCADE,
+    blocker_id   UUID         REFERENCES blocker_impacts(id) ON DELETE CASCADE,
     uploaded_by  UUID         NOT NULL REFERENCES profiles(id),
     file_name    VARCHAR(500) NOT NULL,
     file_size    BIGINT,
     file_type    VARCHAR(100),
     storage_path TEXT         NOT NULL,
     download_url TEXT         NOT NULL,
+    purpose      VARCHAR(30)  NOT NULL DEFAULT 'EVIDENCE',
     created_at   TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_attachments_request ON attachments(request_id);
+CREATE INDEX idx_attachments_blocker ON attachments(blocker_id);
 
 
 -- =============================================================================
@@ -274,6 +277,7 @@ CREATE INDEX idx_attachments_request ON attachments(request_id);
 CREATE TABLE voice_recordings (
     id                   UUID         PRIMARY KEY DEFAULT uuid_generate_v4(),
     request_id           UUID         REFERENCES requests(id) ON DELETE CASCADE,
+    blocker_id           UUID         REFERENCES blocker_impacts(id) ON DELETE CASCADE,
     uploaded_by          UUID         NOT NULL REFERENCES profiles(id),
     storage_path         TEXT         NOT NULL,
     download_url         TEXT         NOT NULL,
@@ -284,6 +288,7 @@ CREATE TABLE voice_recordings (
 );
 
 CREATE INDEX idx_voice_request ON voice_recordings(request_id);
+CREATE INDEX idx_voice_blocker ON voice_recordings(blocker_id);
 
 
 -- =============================================================================

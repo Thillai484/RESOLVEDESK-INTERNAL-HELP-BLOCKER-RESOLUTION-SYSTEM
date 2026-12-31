@@ -35,10 +35,17 @@ public class FileStorageService {
 
     private static final long MAX_BYTES = 50L * 1024 * 1024; // 50 MB
     private static final Set<String> ALLOWED_EXT = Set.of(
-        "png","jpg","jpeg","gif","webp","svg",
+        "png","jpg","jpeg","gif","webp",
         "pdf","txt","csv","doc","docx","xls","xlsx","ppt","pptx",
         "mp3","wav","ogg","webm","m4a"
     );
+    private static final Set<String> BLOCKED_CONTENT_TYPES = Set.of(
+        "text/html","application/xhtml+xml","image/svg+xml",
+        "application/javascript","text/javascript","application/x-sh",
+        "application/x-msdownload","application/x-httpd-php"
+    );
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FileStorageService.class);
 
     private final Path rootDir;
     private final byte[] secret;
@@ -46,6 +53,9 @@ public class FileStorageService {
     public FileStorageService(
             @Value("${app.upload-dir:uploads}") String uploadDir,
             @Value("${app.file-secret:dev-file-secret-change-me}") String fileSecret) {
+        if ("dev-file-secret-change-me".equals(fileSecret)) {
+            log.warn("app.file-secret is using the default dev value — set APP_FILE_SECRET in production!");
+        }
         this.rootDir = Paths.get(uploadDir).toAbsolutePath().normalize();
         this.secret = fileSecret.getBytes(StandardCharsets.UTF_8);
         try {
@@ -66,7 +76,11 @@ public class FileStorageService {
         String original = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
         String ext = extensionOf(original);
         if (!ALLOWED_EXT.contains(ext)) {
-            throw new BadRequestException("File type not allowed: " + ext);
+            throw new BadRequestException("File type not allowed: " + (ext.isEmpty() ? "unknown" : ext));
+        }
+        String ct = file.getContentType();
+        if (ct != null && BLOCKED_CONTENT_TYPES.contains(ct.split(";")[0].trim().toLowerCase(Locale.ROOT))) {
+            throw new BadRequestException("File content type not allowed: " + ct);
         }
         String safeFolder = sanitizeFolder(folder);
         String safeName = UUID.randomUUID().toString().substring(0, 8) + "_"

@@ -64,9 +64,14 @@ export default function RequestsPage() {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">{history ? 'Request History' : isEmployee ? 'My Requests' : 'Requests'}</h1>
+          <h1 className="page-title">
+            {history ? 'Request History'
+              : statusesParam === 'RESOLVED,CLOSED' ? 'Resolved Requests'
+              : isEmployee ? 'My Requests' : 'Requests'}
+          </h1>
           <p className="page-subtitle">
-            {history ? 'Completed and closed requests'
+            {history ? 'All requests you have submitted'
+              : statusesParam === 'RESOLVED,CLOSED' ? 'Completed requests (resolved and closed)'
               : mine ? 'Requests assigned to you'
               : isEmployee ? 'Your support requests' : 'All support requests'}
           </p>

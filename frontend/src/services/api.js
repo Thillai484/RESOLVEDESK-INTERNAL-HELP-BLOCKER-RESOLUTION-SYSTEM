@@ -6,11 +6,15 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-// Attach Firebase ID token to every request
+// Attach Firebase ID token to authenticated requests (skip public onboarding routes)
 api.interceptors.request.use(async (config) => {
-  const user = auth.currentUser
-  if (user) {
-    const token = await user.getIdToken()
+  const url = config.url || ''
+  const isPublicAuth = url === '/auth/verify'
+    || url === '/auth/register'
+    || url === '/auth/register-company'
+    || url.startsWith('/auth/invitation/')
+  if (!isPublicAuth && auth.currentUser) {
+    const token = await auth.currentUser.getIdToken()
     config.headers.Authorization = `Bearer ${token}`
   }
   return config

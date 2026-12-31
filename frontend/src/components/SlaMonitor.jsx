@@ -94,8 +94,8 @@ export default function SlaMonitor({ title, subtitle, listParams = {}, pageSize 
                         <td style={{ fontSize:'.8rem', whiteSpace:'nowrap' }}>
                           {sla?.minutesRemaining != null
                             ? sla.isBreached
-                              ? <span style={{ color:'var(--color-danger)', fontWeight:600 }}>Overdue by {Math.abs(Math.round(sla.minutesRemaining/60))}h</span>
-                              : `${Math.round(sla.minutesRemaining/60)}h ${sla.minutesRemaining % 60}m`
+                              ? <span style={{ color:'var(--color-danger)', fontWeight:600 }}>Overdue by {Math.abs(Math.floor(sla.minutesRemaining/60))}h</span>
+                              : `${Math.floor(sla.minutesRemaining/60)}h ${sla.minutesRemaining % 60}m`
                             : '—'}
                         </td>
                       </tr>

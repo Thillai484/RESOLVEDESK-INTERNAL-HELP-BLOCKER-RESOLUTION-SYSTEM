@@ -153,10 +153,14 @@ export default function EmployeesPage() {
                       <td>
                         <div style={{ display:'flex', gap:'.35rem' }}>
                           <button className="btn btn-ghost" style={{ padding:'.3rem .5rem' }}
+                            title={`Edit ${e.fullName}`}
+                            aria-label={`Edit ${e.fullName}`}
                             onClick={() => { setEditing(e); setEditForm({ fullName: e.fullName, role: e.role, employeeId: e.employeeId, phoneNumber: e.phoneNumber || '', departmentId: e.departmentIds?.[0] || null }) }}>
                             <Edit2 size={14}/>
                           </button>
                           <button className="btn btn-ghost" style={{ padding:'.3rem .5rem', color: e.isActive ? 'var(--color-danger)' : 'var(--color-success)' }}
+                            title={e.isActive ? `Deactivate ${e.fullName}` : `Activate ${e.fullName}`}
+                            aria-label={e.isActive ? `Deactivate ${e.fullName}` : `Activate ${e.fullName}`}
                             onClick={() => toggleActive(e)}>
                             {e.isActive ? <UserX size={14}/> : <UserCheck size={14}/>}
                           </button>

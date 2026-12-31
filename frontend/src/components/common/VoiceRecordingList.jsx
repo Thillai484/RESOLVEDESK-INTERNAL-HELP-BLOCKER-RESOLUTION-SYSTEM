@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Mic, Play, Pause, FileText } from 'lucide-react'
+import { Play, Pause, FileText } from 'lucide-react'
 import { fileApi } from '../../services/fileApi'
 import { timeAgo } from '../../utils/formatters'
 
@@ -14,51 +14,170 @@ const BAR_COUNT = 42
 function barHeights(seed) {
   let h = 0
   for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return Array.from({ length: BAR_COUNT }, (_, i) => {
+  return Array.from({ length: BAR_COUNT }, () => {
     h = (h * 1103515245 + 12345) >>> 0
     return 18 + (h % 70) // 18–88% heights
   })
 }
 
-export default function VoiceRecordingList({ requestId }) {
+function VoiceRecordingRow({
+  rec,
+  isPlaying,
+  isActive,
+  progress,
+  playError,
+  onTogglePlay,
+  onSeek,
+}) {
+  const heights = useMemo(() => barHeights(rec.id), [rec.id])
+  const duration = isActive && progress.duration > 0 ? progress.duration : (rec.durationSeconds || 0)
+  const current = isActive ? progress.current : 0
+  const pct = duration ? Math.min(1, current / duration) : 0
+  const filled = Math.round(pct * BAR_COUNT)
+
+  const handleBarClick = (e) => {
+    if (!duration || !onSeek) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    onSeek(rec, ratio * duration)
+  }
+
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: '.75rem',
+      padding: '.7rem 1rem', borderRadius: 'var(--radius-sm)',
+      background: 'var(--color-surface-2)', border: '1px solid var(--color-border)',
+    }}>
+      <button className="btn btn-ghost" onClick={() => onTogglePlay(rec)}
+              style={{ padding: '.3rem .45rem', flexShrink: 0 }}
+              aria-label={isPlaying ? 'Pause' : 'Play'}>
+        {isPlaying ? <Pause size={16}/> : <Play size={16}/>}
+      </button>
+
+      {/* Animated waveform timeline */}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+          <div
+            onClick={handleBarClick}
+            role="progressbar"
+            aria-valuenow={Math.round(pct * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{
+              flex: 1, height: 34, display: 'flex', alignItems: 'center',
+              gap: 2, overflow: 'hidden', cursor: duration ? 'pointer' : 'default',
+            }}
+          >
+            {heights.map((h, i) => {
+              const done = i < filled
+              const head = i === filled && isPlaying
+              return (
+                <span key={i} style={{
+                  flex: 1, borderRadius: 2, minWidth: 2,
+                  height: `${h}%`,
+                  background: done
+                    ? 'linear-gradient(180deg,#C9A84C,#A8853F)'
+                    : head ? '#C9A84C' : 'var(--color-border)',
+                  transition: 'background .15s ease, height .15s ease',
+                  animation: isPlaying && (head || (i > filled - 3 && i <= filled))
+                    ? `eqBar ${0.5 + (i % 5) * 0.12}s ease-in-out infinite alternate`
+                    : 'none',
+                  transformOrigin: 'center',
+                }}/>
+              )
+            })}
+          </div>
+          {isPlaying && (
+            <span className="voice-eq" aria-hidden="true">
+              <i/><i/><i/><i/><i/>
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '.15rem', marginTop: '.35rem' }}>
+          <div style={{ fontSize: '.82rem', fontWeight: 500, color: 'var(--color-text)', whiteSpace: 'nowrap' }}>
+            Voice message · {fmt(isActive ? current : rec.durationSeconds)}
+            {duration > 0 && isActive && (
+              <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}> / {fmt(duration)}</span>
+            )}
+          </div>
+          <div style={{ fontSize: '.72rem', color: 'var(--color-text-muted)' }}>
+            {rec.uploadedBy?.fullName} · {timeAgo(rec.createdAt)}
+          </div>
+        </div>
+
+        {rec.transcription && (
+          <div style={{ marginTop: '.5rem', padding: '.5rem .75rem', borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-light)', fontSize: '.82rem', lineHeight: 1.5 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '.3rem', fontWeight: 500, marginBottom: '.25rem', color: 'var(--color-primary)' }}>
+              <FileText size={12}/> Transcript
+            </span>
+            {rec.transcription}
+          </div>
+        )}
+        {playError?.recId === rec.id && (
+          <div style={{ fontSize: '.78rem', color: 'var(--color-danger)', marginTop: '.3rem' }}>
+            {playError.message}
+          </div>
+        )}
+        {rec.transcriptionStatus === 'PENDING' && (
+          <div style={{ fontSize: '.75rem', color: 'var(--color-text-muted)', marginTop: '.25rem', fontStyle: 'italic' }}>
+            Transcription pending…
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default function VoiceRecordingList({ requestId, blockerId, refreshKey = 0 }) {
   const [recordings, setRecordings] = useState([])
   const [loading,    setLoading]    = useState(true)
+  const [activeId,   setActiveId]   = useState(null)
   const [playingId,  setPlayingId]  = useState(null)
   const [playError,  setPlayError]  = useState(null) // { recId, message }
   const [progress,   setProgress]   = useState({ current: 0, duration: 0 })
   const audioRef = useRef(null)
 
   useEffect(() => {
-    fileApi.getVoice(requestId)
-      .then(r => setRecordings(r.data))
+    const req = blockerId
+      ? fileApi.getBlockerVoice(blockerId)
+      : fileApi.getVoice(requestId)
+    req
+      .then(r => setRecordings(r.data || []))
       .catch(() => {})
       .finally(() => setLoading(false))
-    return () => audioRef.current?.pause()
-  }, [requestId])
+  }, [requestId, blockerId, refreshKey])
 
-  const stopAudio = () => {
+  useEffect(() => () => {
+    audioRef.current?.pause()
+    audioRef.current = null
+  }, [requestId, blockerId])
+
+  const resetAudio = () => {
     audioRef.current?.pause()
     audioRef.current = null
     setPlayingId(null)
+    setActiveId(null)
     setProgress({ current: 0, duration: 0 })
   }
 
-  const togglePlay = (rec) => {
-    if (playingId === rec.id) { stopAudio(); return }
-    audioRef.current?.pause()
-    setPlayError(null)
-
+  const createAudio = (rec) => {
     const audio = new Audio(rec.downloadUrl)
     audio.preload = 'metadata'
-    audioRef.current = audio
     audio.ontimeupdate = () => setProgress({
       current: audio.currentTime,
-      duration: audio.duration || rec.durationSeconds || 0,
+      duration: isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (rec.durationSeconds || 0),
     })
-    audio.onloadedmetadata = () => setProgress(p => ({ ...p, duration: audio.duration || p.duration }))
-    audio.onended = stopAudio
+    audio.onloadedmetadata = () => setProgress(p => ({
+      ...p,
+      duration: isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (rec.durationSeconds || 0),
+    }))
+    audio.onended = () => {
+      setPlayingId(null)
+      setProgress(p => ({ ...p, current: 0 }))
+    }
     audio.onerror = () => {
-      stopAudio()
+      resetAudio()
       setPlayError({
         recId: rec.id,
         message: rec.downloadUrl
@@ -66,12 +185,53 @@ export default function VoiceRecordingList({ requestId }) {
           : 'This recording has no audio file attached.',
       })
     }
-    audio.play().catch(() => {
-      stopAudio()
+    return audio
+  }
+
+  const togglePlay = (rec) => {
+    setPlayError(null)
+    // Pause if currently playing this recording (keep position for resume)
+    if (playingId === rec.id && audioRef.current) {
+      audioRef.current.pause()
+      setPlayingId(null)
+      return
+    }
+    // Resume if paused on this recording
+    if (activeId === rec.id && audioRef.current) {
+      audioRef.current.play().then(() => setPlayingId(rec.id)).catch(() => {
+        resetAudio()
+        setPlayError({ recId: rec.id, message: 'Playback was blocked by the browser. Please try again.' })
+      })
+      return
+    }
+    // Start a different recording
+    audioRef.current?.pause()
+    const audio = createAudio(rec)
+    audioRef.current = audio
+    setActiveId(rec.id)
+    setProgress({ current: 0, duration: rec.durationSeconds || 0 })
+    audio.play().then(() => setPlayingId(rec.id)).catch(() => {
+      resetAudio()
       setPlayError({ recId: rec.id, message: 'Playback was blocked by the browser. Please try again.' })
     })
-    setProgress({ current: 0, duration: rec.durationSeconds || 0 })
-    setPlayingId(rec.id)
+  }
+
+  const handleSeek = (rec, targetTime) => {
+    if (activeId !== rec.id || !audioRef.current) {
+      audioRef.current?.pause()
+      const audio = createAudio(rec)
+      audioRef.current = audio
+      setActiveId(rec.id)
+      audio.onloadedmetadata = () => {
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = Math.min(targetTime, audio.duration)
+        }
+      }
+      setProgress({ current: targetTime, duration: rec.durationSeconds || 0 })
+      return
+    }
+    audioRef.current.currentTime = targetTime
+    setProgress(p => ({ ...p, current: targetTime }))
   }
 
   if (loading) return <div className="spinner" style={{ width: 18, height: 18 }}/>
@@ -81,91 +241,18 @@ export default function VoiceRecordingList({ requestId }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
-      {recordings.map(rec => {
-        const isPlaying = playingId === rec.id
-        const heights   = useMemo(() => barHeights(rec.id), [rec.id])
-        const pct       = progress.duration ? Math.min(1, progress.current / progress.duration) : 0
-        const filled    = Math.round(pct * BAR_COUNT)
-
-        return (
-          <div key={rec.id} style={{
-            display: 'flex', alignItems: 'center', gap: '.75rem',
-            padding: '.7rem 1rem', borderRadius: 'var(--radius-sm)',
-            background: 'var(--color-surface-2)', border: '1px solid var(--color-border)',
-          }}>
-            <button className="btn btn-ghost" onClick={() => togglePlay(rec)}
-                    style={{ padding: '.3rem .45rem', flexShrink: 0 }}
-                    aria-label={isPlaying ? 'Pause' : 'Play'}>
-              {isPlaying ? <Pause size={16}/> : <Play size={16}/>}
-            </button>
-
-            {/* Animated waveform timeline */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
-                <div style={{
-                  flex: 1, height: 34, display: 'flex', alignItems: 'center',
-                  gap: 2, overflow: 'hidden',
-                }}>
-                  {heights.map((h, i) => {
-                    const done = i < filled
-                    const head = i === filled && isPlaying
-                    return (
-                      <span key={i} style={{
-                        flex: 1, borderRadius: 2, minWidth: 2,
-                        height: `${h}%`,
-                        background: done
-                          ? 'linear-gradient(180deg,#C9A84C,#A8853F)'
-                          : head ? '#C9A84C' : 'var(--color-border)',
-                        transition: 'background .15s ease, height .15s ease',
-                        animation: isPlaying && (head || (i > filled - 3 && i <= filled))
-                          ? `eqBar ${0.5 + (i % 5) * 0.12}s ease-in-out infinite alternate`
-                          : 'none',
-                        transformOrigin: 'center',
-                      }}/>
-                    )
-                  })}
-                </div>
-                {isPlaying && (
-                  <span className="voice-eq" aria-hidden="true">
-                    <i/><i/><i/><i/><i/>
-                  </span>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '.35rem' }}>
-                <div style={{ fontSize: '.85rem', fontWeight: 500, color: 'var(--color-text)' }}>
-                  Voice message · {fmt(isPlaying ? progress.current : rec.durationSeconds)}
-                  {isPlaying && progress.duration > 0 && (
-                    <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}> / {fmt(progress.duration)}</span>
-                  )}
-                </div>
-                <div style={{ fontSize: '.75rem', color: 'var(--color-text-muted)' }}>
-                  {rec.uploadedBy?.fullName} · {timeAgo(rec.createdAt)}
-                </div>
-              </div>
-
-              {rec.transcription && (
-                <div style={{ marginTop: '.5rem', padding: '.5rem .75rem', borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-light)', fontSize: '.82rem', lineHeight: 1.5 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '.3rem', fontWeight: 500, marginBottom: '.25rem', color: 'var(--color-primary)' }}>
-                    <FileText size={12}/> Transcript
-                  </span>
-                  {rec.transcription}
-                </div>
-              )}
-              {playError?.recId === rec.id && (
-                <div style={{ fontSize: '.78rem', color: 'var(--color-danger)', marginTop: '.3rem' }}>
-                  {playError.message}
-                </div>
-              )}
-              {rec.transcriptionStatus === 'PENDING' && (
-                <div style={{ fontSize: '.75rem', color: 'var(--color-text-muted)', marginTop: '.25rem', fontStyle: 'italic' }}>
-                  Transcription pending…
-                </div>
-              )}
-            </div>
-          </div>
-        )
-      })}
+      {recordings.map(rec => (
+        <VoiceRecordingRow
+          key={rec.id}
+          rec={rec}
+          isActive={activeId === rec.id}
+          isPlaying={playingId === rec.id}
+          progress={progress}
+          playError={playError}
+          onTogglePlay={togglePlay}
+          onSeek={handleSeek}
+        />
+      ))}
     </div>
   )
 }

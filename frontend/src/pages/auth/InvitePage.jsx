@@ -47,7 +47,21 @@ export default function InvitePage() {
     const v = code.trim()
     if (!v) return
     const m = v.match(/[?&]token=([^&]+)/)
-    setSubmittedCode(m ? decodeURIComponent(m[1]) : v)
+    const nextToken = m ? decodeURIComponent(m[1]) : v
+    setLoadingInfo(true)
+    setInviteError(null)
+    setInvite(null)
+    setSubmittedCode(nextToken)
+  }
+
+  const resetCodeEntry = () => {
+    setCode('')
+    setSubmittedCode('')
+    setInvite(null)
+    setInviteError(null)
+    setError(null)
+    setLoadingInfo(false)
+    navigate('/invite', { replace: true })
   }
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
@@ -99,8 +113,8 @@ export default function InvitePage() {
     }
   }
 
-  /* ── Loading ────────────────────────────────────────────── */
-  if (loadingInfo) {
+  /* ── Loading (also guards the transition frame before useEffect runs) ── */
+  if (loadingInfo || (token && !invite && !inviteError)) {
     return (
       <AuthShell kicker="Company Invitation" title="Verifying your invitation">
         <div style={{ display:'flex', justifyContent:'center', padding:'2.5rem 0' }}>
@@ -138,7 +152,7 @@ export default function InvitePage() {
               autoComplete="off"
             />
           </div>
-          <button type="submit" className="btn btn-primary w-full" style={{ justifyContent:'center', background:'#0A1B33', borderColor:'#0A1B33' }} disabled={!code.trim()}>
+          <button type="submit" className="btn btn-primary w-full" style={{ justifyContent:'center', padding:'.78rem 1.2rem' }} disabled={!code.trim()}>
             Verify Invitation
           </button>
         </form>
@@ -158,7 +172,9 @@ export default function InvitePage() {
           <h2 className={styles.cardTitle}>Invalid Invitation</h2>
           <p style={{ color:'#64748B', marginTop:'.5rem', fontSize:'.9rem' }}>{inviteError}</p>
           <p className={styles.note} style={{ marginTop:'1.25rem' }}>
-            <Link to="/invite" style={{ color:'#B8860B', fontWeight:600 }}>Try a different code</Link>
+            <button type="button" onClick={resetCodeEntry} style={{ background:'none', border:'none', color:'#B8860B', fontWeight:600, cursor:'pointer', padding:0 }}>
+              Try a different code
+            </button>
             {' · '}
             <Link to="/login" style={{ color:'#B8860B', fontWeight:600 }}>Back to Sign In</Link>
           </p>
@@ -187,11 +203,11 @@ export default function InvitePage() {
           </div>
         )}
         {sameEmail ? (
-          <button className="btn btn-primary w-full" style={{ justifyContent:'center', background:'#0A1B33', borderColor:'#0A1B33' }} onClick={handleExistingAccept} disabled={busy}>
+          <button className="btn btn-primary w-full" style={{ justifyContent:'center', padding:'.78rem 1.2rem' }} onClick={handleExistingAccept} disabled={busy}>
             {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Accepting…</> : `Accept Invitation as ${ROLE_LABEL[invite.role] || invite.role}`}
           </button>
         ) : (
-          <button className="btn btn-primary w-full" style={{ justifyContent:'center', background:'#0A1B33', borderColor:'#0A1B33' }} onClick={logout}>
+          <button className="btn btn-primary w-full" style={{ justifyContent:'center', padding:'.78rem 1.2rem' }} onClick={logout}>
             Sign Out &amp; Continue
           </button>
         )}
@@ -283,7 +299,7 @@ export default function InvitePage() {
             <input className="form-input" style={{ paddingLeft:'2.3rem' }} type={showPass ? 'text' : 'password'} placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password"/>
           </div>
         </div>
-        <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.2rem', background:'#0A1B33', borderColor:'#0A1B33' }}>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy} style={{ justifyContent:'center', marginTop:'.2rem', padding:'.78rem 1.2rem' }}>
           {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Creating account…</> : 'Complete Registration'}
         </button>
       </form>

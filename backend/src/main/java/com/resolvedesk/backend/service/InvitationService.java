@@ -41,27 +41,28 @@ public class InvitationService {
         if (dto.role() == com.resolvedesk.backend.model.enums.Role.ADMIN) {
             throw new BadRequestException("Administrator accounts cannot be created via invitation");
         }
+        String normalizedEmail = dto.email().trim().toLowerCase();
         // A live (PENDING, non-expired) invitation blocks duplicates;
         // FAILED / EXPIRED / REVOKED / ACCEPTED invitations may be re-issued.
-        invitationRepository.findFirstByEmailAndCompanyOrderByCreatedAtDesc(dto.email(), company)
+        invitationRepository.findFirstByEmailIgnoreCaseAndCompanyOrderByCreatedAtDesc(normalizedEmail, company)
                 .ifPresent(existing -> {
                     boolean live = (existing.getStatus() == InvitationStatus.PENDING
                             || existing.getStatus() == InvitationStatus.SENT)
                             && existing.getExpiresAt().isAfter(LocalDateTime.now());
                     if (live) {
                         throw new BadRequestException(
-                                "A pending invitation already exists for " + dto.email());
+                                "A pending invitation already exists for " + normalizedEmail);
                     }
                 });
 
         // An existing active profile in this company cannot be re-invited.
-        profileRepository.findByEmailIgnoreCase(dto.email().trim())
+        profileRepository.findByEmailIgnoreCase(normalizedEmail)
                 .filter(p -> p.getCompany() != null
                         && p.getCompany().getId().equals(company.getId())
                         && Boolean.TRUE.equals(p.getIsActive()))
                 .ifPresent(p -> {
                     throw new BadRequestException(
-                            dto.email() + " already has an active account in your company");
+                            normalizedEmail + " already has an active account in your company");
                 });
 
         Department dept = null;
@@ -73,7 +74,7 @@ public class InvitationService {
 
         Invitation invitation = Invitation.builder()
                 .company(company)
-                .email(dto.email())
+                .email(normalizedEmail)
                 .fullName(dto.fullName())
                 .phoneNumber(dto.phoneNumber())
                 .role(dto.role())

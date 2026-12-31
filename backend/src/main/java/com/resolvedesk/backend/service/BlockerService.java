@@ -24,17 +24,23 @@ public class BlockerService {
     private final ProfileRepository profileRepository;
     private final RequestRepository requestRepository;
     private final NotificationService notificationService;
+    private final UserDepartmentRepository userDepartmentRepository;
+    private final AttachmentRepository attachmentRepository;
 
     public BlockerService(BlockerImpactRepository blockerRepository,
                           DepartmentRepository departmentRepository,
                           ProfileRepository profileRepository,
                           RequestRepository requestRepository,
-                          NotificationService notificationService) {
+                          NotificationService notificationService,
+                          UserDepartmentRepository userDepartmentRepository,
+                          AttachmentRepository attachmentRepository) {
         this.blockerRepository = blockerRepository;
         this.departmentRepository = departmentRepository;
         this.profileRepository = profileRepository;
         this.requestRepository = requestRepository;
         this.notificationService = notificationService;
+        this.userDepartmentRepository = userDepartmentRepository;
+        this.attachmentRepository = attachmentRepository;
     }
 
     @Transactional
@@ -83,10 +89,27 @@ public class BlockerService {
         return blockerRepository.findByCompany(company, pageable);
     }
 
-    /** Employees see only blockers they reported; other roles see company-wide. */
+    /** Departments a manager is authorized to oversee. Empty = unrestricted company fallback. */
+    private java.util.List<UUID> managerDeptIds(Profile manager) {
+        return userDepartmentRepository.findByProfile(manager).stream()
+                .map(ud -> ud.getDepartment().getId()).toList();
+    }
+
+    /**
+     * Role-scoped blocker listing (applies identically to blocker media):
+     *  - EMPLOYEE: only blockers they reported
+     *  - MANAGER: blockers in their managed departments (or company-wide if unassigned)
+     *  - SUPPORT_AGENT / ADMIN: company-wide
+     */
     public Page<BlockerImpact> getAllFor(Profile viewer, Pageable pageable) {
         if (viewer.getRole() == com.resolvedesk.backend.model.enums.Role.EMPLOYEE) {
             return blockerRepository.findByReportedBy(viewer, pageable);
+        }
+        if (viewer.getRole() == com.resolvedesk.backend.model.enums.Role.MANAGER) {
+            var deptIds = managerDeptIds(viewer);
+            if (!deptIds.isEmpty()) {
+                return blockerRepository.findByCompanyAndAffectedDepartmentIdIn(viewer.getCompany(), deptIds, pageable);
+            }
         }
         return getAll(viewer.getCompany(), pageable);
     }
@@ -105,17 +128,45 @@ public class BlockerService {
         if (!blocker.getCompany().getId().equals(company.getId())) {
             throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Blocker", id.toString());
         }
-        if (viewer != null && viewer.getRole() == com.resolvedesk.backend.model.enums.Role.EMPLOYEE
-                && blocker.getReportedBy() != null
-                && !blocker.getReportedBy().getId().equals(viewer.getId())) {
-            throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Blocker", id.toString());
+        if (viewer != null) {
+            if (viewer.getRole() == com.resolvedesk.backend.model.enums.Role.EMPLOYEE
+                    && blocker.getReportedBy() != null
+                    && !blocker.getReportedBy().getId().equals(viewer.getId())) {
+                throw new com.resolvedesk.backend.exception.ResourceNotFoundException("Blocker", id.toString());
+            }
+            if (viewer.getRole() == com.resolvedesk.backend.model.enums.Role.MANAGER) {
+                var deptIds = managerDeptIds(viewer);
+                if (!deptIds.isEmpty()
+                        && (blocker.getAffectedDepartment() == null
+                            || !deptIds.contains(blocker.getAffectedDepartment().getId()))) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "This blocker belongs to a department you do not manage");
+                }
+            }
+            if (viewer.getRole() == com.resolvedesk.backend.model.enums.Role.SUPPORT_AGENT
+                    && blocker.getRelatedRequest() != null
+                    && blocker.getRelatedRequest().getAssignedTo() != null
+                    && !blocker.getRelatedRequest().getAssignedTo().getId().equals(viewer.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "This blocker is linked to a request assigned to another agent");
+            }
         }
         return blocker;
     }
 
     @Transactional
     public BlockerImpact updateStatus(UUID id, BlockerStatus newStatus, Profile actor) {
+        if (actor.getRole() == com.resolvedesk.backend.model.enums.Role.ADMIN) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Administrators cannot change blocker status. Only Support Agents and Managers can update status.");
+        }
         BlockerImpact blocker = getByIdForCompany(id, actor.getCompany(), actor);
+        // Require a Resolution Report PDF before completing a blocker
+        if (newStatus == BlockerStatus.RESOLVED
+                && !attachmentRepository.existsByBlockerAndPurpose(blocker, "RESOLUTION")) {
+            throw new com.resolvedesk.backend.exception.BadRequestException(
+                    "Please upload a Resolution Report PDF documenting what was solved before resolving this blocker.");
+        }
         blocker.setStatus(newStatus);
         if (newStatus == BlockerStatus.RESOLVED) {
             blocker.setResolvedAt(LocalDateTime.now());

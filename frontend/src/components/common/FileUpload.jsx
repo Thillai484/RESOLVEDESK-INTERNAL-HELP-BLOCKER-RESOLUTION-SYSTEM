@@ -4,6 +4,7 @@ import { uploadToStorage, fileApi } from '../../services/fileApi'
 import { formatFileSize } from '../../utils/formatters'
 
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.gif,.webp'
+const ALLOWED_EXT = new Set(['pdf','doc','docx','xls','xlsx','csv','txt','png','jpg','jpeg','gif','webp'])
 const MAX_MB  = 50
 
 function fileIcon(type) {
@@ -12,19 +13,32 @@ function fileIcon(type) {
   return <FileText size={16}/>
 }
 
-export default function FileUpload({ requestId, onUploaded }) {
+export default function FileUpload({ requestId, blockerId, onUploaded }) {
   const inputRef              = useRef(null)
   const [files,    setFiles]  = useState([])   // { file, status, progress, error, url }
   const [dragging, setDragging] = useState(false)
+  const [notice,   setNotice]   = useState(null)
 
   const addFiles = (newFiles) => {
+    setNotice(null)
+    const rejected = []
     const valid = Array.from(newFiles).filter(f => {
+      const ext = (f.name.split('.').pop() || '').toLowerCase()
+      if (!ALLOWED_EXT.has(ext)) {
+        rejected.push(`${f.name}: file type not allowed`)
+        return false
+      }
+      if (f.size === 0) {
+        rejected.push(`${f.name}: file is empty`)
+        return false
+      }
       if (f.size > MAX_MB * 1024 * 1024) {
-        alert(`${f.name} is too large (max ${MAX_MB} MB)`)
+        rejected.push(`${f.name}: exceeds ${MAX_MB} MB limit`)
         return false
       }
       return true
     })
+    if (rejected.length) setNotice(rejected.join(' · '))
     setFiles(prev => [...prev, ...valid.map(f => ({ file: f, status: 'idle', progress: 0 }))])
   }
 
@@ -33,14 +47,18 @@ export default function FileUpload({ requestId, onUploaded }) {
     setFiles(prev => prev.map((f, i) => i === index ? { ...f, status: 'uploading', progress: 0 } : f))
 
     try {
+      const folder = blockerId
+        ? `blockers/${blockerId}/evidence`
+        : `requests/${requestId}/attachments`
       const { storagePath, downloadUrl } = await uploadToStorage(
         item.file,
-        `requests/${requestId}/attachments`,
+        folder,
         (pct) => setFiles(prev => prev.map((f, i) => i === index ? { ...f, progress: pct } : f))
       )
 
       await fileApi.saveAttachment({
-        requestId,
+        requestId:   requestId || null,
+        blockerId:   blockerId || null,
         fileName:    item.file.name,
         fileType:    item.file.type,
         fileSize:    item.file.size,
@@ -52,7 +70,7 @@ export default function FileUpload({ requestId, onUploaded }) {
       if (onUploaded) onUploaded()
     } catch (err) {
       setFiles(prev => prev.map((f, i) =>
-        i === index ? { ...f, status: 'error', error: err.message } : f))
+        i === index ? { ...f, status: 'error', error: err.response?.data?.message || err.message } : f))
     }
   }
 
@@ -91,7 +109,13 @@ export default function FileUpload({ requestId, onUploaded }) {
         </p>
       </div>
       <input ref={inputRef} type="file" multiple accept={ACCEPT} style={{ display: 'none' }}
-             onChange={e => addFiles(e.target.files)}/>
+             onChange={e => { addFiles(e.target.files); e.target.value = '' }}/>
+
+      {notice && (
+        <div style={{ marginTop: '.6rem', background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', borderRadius: 'var(--radius-sm)', padding: '.5rem .75rem', fontSize: '.78rem' }}>
+          {notice}
+        </div>
+      )}
 
       {/* File list */}
       {files.length > 0 && (

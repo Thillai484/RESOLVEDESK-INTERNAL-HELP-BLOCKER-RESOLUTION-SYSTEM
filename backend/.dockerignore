@@ -1,0 +1,8 @@
+target/
+uploads/
+secrets/
+.env
+.env.*
+src/main/resources/application-local.properties
+*.log
+.git/

@@ -16,6 +16,7 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     Optional<Invitation> findByToken(String token);
     Optional<Invitation> findByEmailAndCompanyAndStatus(String email, Company company, InvitationStatus status);
     Optional<Invitation> findFirstByEmailAndCompanyOrderByCreatedAtDesc(String email, Company company);
+    Optional<Invitation> findFirstByEmailIgnoreCaseAndCompanyOrderByCreatedAtDesc(String email, Company company);
     boolean existsByEmailAndCompanyAndStatus(String email, Company company, InvitationStatus status);
     Page<Invitation> findByCompany(Company company, Pageable pageable);
     long countByCompany(Company company);

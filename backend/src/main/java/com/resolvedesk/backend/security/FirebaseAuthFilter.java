@@ -36,6 +36,17 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return path.equals("/auth/verify")
+                || path.equals("/auth/register")
+                || path.equals("/auth/register-company")
+                || path.startsWith("/auth/invitation/")
+                || path.startsWith("/setup/")
+                || path.equals("/files/download");
+    }
+
+    @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
@@ -74,7 +85,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                 log.warn("Access denied for Firebase user. uid={}, email={}, profileFound={}, active={}",
                         firebaseUid, email, profileOpt.isPresent(),
                         profileOpt.map(Profile::getIsActive).orElse(null));
-                response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                writeJsonError(response, HttpServletResponse.SC_FORBIDDEN,
                         "No active account found. Please contact your administrator.");
                 return;
             }
@@ -90,10 +101,17 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
         } catch (FirebaseAuthException e) {
             log.warn("Invalid Firebase token: {}", e.getMessage());
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
+            writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
             return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void writeJsonError(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"status\":" + status + ",\"message\":\"" + message.replace("\"", "\\\"") + "\"}");
     }
 }

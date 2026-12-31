@@ -47,18 +47,20 @@ spring:
       max-request-size: 50MB
 
 server:
-  port: 8080
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
   servlet:
     context-path: /api
 
 # ── Firebase ─────────────────────────────────────────────────────────────────
 firebase:
-  service-account-path: ${FIREBASE_SERVICE_ACCOUNT_PATH}
+  service-account-path: ${FIREBASE_SERVICE_ACCOUNT_PATH:}
+  service-account-json: ${FIREBASE_SERVICE_ACCOUNT_JSON:}
   project-id: ${FIREBASE_PROJECT_ID}
 
 # ── Smallest.ai ──────────────────────────────────────────────────────────────
 smallestai:
-  api-key: ${SMALLESTAI_API_KEY}
+  api-key: ${SMALLESTAI_API_KEY:}
   api-url: https://api.smallest.ai/waves/v1/stt/
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
@@ -74,6 +76,11 @@ app:
   # Secret required to provision a new company + first admin via /setup/company.
   # MUST be set in production — leave unset to disable company provisioning.
   bootstrap-key: ${APP_BOOTSTRAP_KEY:}
+  # Secret used to HMAC-sign file download URLs (/api/files/download).
+  # MUST be set to a strong random value in production.
+  file-secret: ${APP_FILE_SECRET:dev-file-secret-change-me}
+  # Directory for uploaded files (mount a persistent volume in production)
+  upload-dir: ${APP_UPLOAD_DIR:uploads}
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging:

@@ -17,6 +17,8 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState(null)
 
+  const clearError = useCallback(() => setError(null), [])
+
   const loadProfile = useCallback(async (firebaseUser) => {
     if (!firebaseUser) { setProfile(null); return }
     try {
@@ -103,9 +105,10 @@ export function AuthProvider({ children }) {
         const idToken = await result.user.getIdToken(true)
         const { data } = await authApi.registerCompany({
           idToken,
-          fullName: result.user.displayName || '',
-          companyName: payload.companyName,
-          phoneNumber: payload.phoneNumber,
+          email: result.user.email || undefined,
+          fullName: result.user.displayName || result.user.email?.split('@')[0] || 'Administrator',
+          companyName: payload.companyName.trim(),
+          phoneNumber: payload.phoneNumber || undefined,
         })
         setProfile(data)
         return data
@@ -141,6 +144,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, profile, loading, error,
+      clearError,
       loginWithGoogle,
       loginWithEmail,
       registerWithInvitation,

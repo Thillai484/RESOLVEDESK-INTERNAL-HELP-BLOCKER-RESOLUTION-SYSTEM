@@ -32,6 +32,18 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource))
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(eh -> eh
+                .authenticationEntryPoint((req, res, ex) -> {
+                    res.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
+                    res.setContentType("application/json");
+                    res.getWriter().write("{\"status\":401,\"message\":\"Authentication required\"}");
+                })
+                .accessDeniedHandler((req, res, ex) -> {
+                    res.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
+                    res.setContentType("application/json");
+                    res.getWriter().write("{\"status\":403,\"message\":\"Access denied\"}");
+                })
+            )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/verify","/auth/register","/auth/register-company","/auth/invitation/**","/setup/**").permitAll()
                 .requestMatchers("/files/download").permitAll() // HMAC-signed public file links

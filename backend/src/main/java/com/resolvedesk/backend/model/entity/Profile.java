@@ -82,6 +82,15 @@ public class Profile {
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
+
+    /** Department IDs for admin employee editing (derived, not persisted). */
+    public java.util.List<UUID> getDepartmentIds() {
+        if (userDepartments == null) return java.util.List.of();
+        return userDepartments.stream()
+                .map(ud -> ud.getDepartment() != null ? ud.getDepartment().getId() : null)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
     public Role getRole() { return role; }
     public Boolean getIsActive() { return isActive; }
     public LocalDateTime getLastLoginAt() { return lastLoginAt; }

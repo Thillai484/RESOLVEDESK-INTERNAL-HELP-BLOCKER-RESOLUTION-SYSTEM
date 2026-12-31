@@ -1,12 +1,21 @@
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Ticket, AlertTriangle, Bell, Users,
   Building2, BarChart3, Settings, Shield, ChevronLeft,
   ChevronRight, FileText, Clock, ClipboardList, Gauge,
   TrendingUp, UserCheck, FolderKanban, FileBarChart, Lock,
+  Moon, Sun,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useTheme } from '../../context/ThemeContext'
 import styles from './Sidebar.module.css'
+
+const ROLE_META = {
+  ADMIN:         'System Administrator',
+  MANAGER:       'Manager Workspace',
+  SUPPORT_AGENT: 'Support Workspace',
+  EMPLOYEE:      'Employee Portal',
+}
 
 const NAV_ITEMS = {
   ADMIN: [
@@ -41,7 +50,7 @@ const NAV_ITEMS = {
     { to: '/requests?status=IN_PROGRESS&view=mine', icon: TrendingUp, label: 'In Progress'   },
     { to: '/requests?status=NEW',  icon: Ticket,          label: 'Pending Requests'     },
     { to: '/requests?status=WAITING_FOR_EMPLOYEE&view=mine', icon: Clock, label: 'Waiting for Employee'},
-    { to: '/requests?status=RESOLVED&view=mine', icon: UserCheck, label: 'Resolved Requests' },
+    { to: '/requests?statuses=RESOLVED,CLOSED&view=mine', icon: UserCheck, label: 'Resolved Requests' },
     { to: '/agent/sla',            icon: Gauge,           label: 'SLA Tracking'         },
     { to: '/requests?priority=CRITICAL', icon: AlertTriangle, label: 'Escalations'      },
     { to: '/agent/performance',    icon: BarChart3,       label: 'My Performance'       },
@@ -72,43 +81,72 @@ function itemActive(location, to) {
   return true
 }
 
-export default function Sidebar({ collapsed, onToggle }) {
+export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
   const { profile } = useAuth()
   const location = useLocation()
+  const { theme, toggleTheme } = useTheme()
   const items = NAV_ITEMS[profile?.role] || []
+  const roleSubtitle = ROLE_META[profile?.role] || 'Workspace'
 
   return (
-    <aside className={`${styles.sidebar} ${collapsed ? styles.collapsed : ''}`}>
-      {/* Logo */}
+    <aside className={`${styles.sidebar} ${collapsed ? styles.collapsed : ''} ${mobileOpen ? styles.mobileOpen : ''}`}>
+      {/* Brand Header */}
       <div className={styles.brand}>
-        {!collapsed && (
-          <div className={styles.logo}>
-            <div className={styles.logoIcon}>R</div>
-            <span className={styles.logoText}>ResolveDesk</span>
-          </div>
-        )}
-        {collapsed && <div className={styles.logoIconOnly}>R</div>}
+        <div className={styles.logo}>
+          <div className={styles.logoIcon}>R</div>
+          {!collapsed && (
+            <div className={styles.brandText}>
+              <span className={styles.logoText}>ResolveDesk</span>
+              <span className={styles.logoSub}>{roleSubtitle}</span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Nav */}
-      <nav className={styles.nav}>
-        {items.map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={`${styles.navItem} ${itemActive(location, to) ? styles.active : ''}`}
-            title={collapsed ? label : undefined}
-          >
-            <Icon size={20} />
-            {!collapsed && <span>{label}</span>}
-          </NavLink>
-        ))}
+      {/* Navigation */}
+      <nav className={styles.nav} aria-label="Primary navigation">
+        {items.map(({ to, icon: Icon, label }) => {
+          const active = itemActive(location, to)
+          return (
+            <Link
+              key={to}
+              to={to}
+              onClick={onMobileClose}
+              aria-current={active ? 'page' : undefined}
+              className={`${styles.navItem} ${active ? styles.active : ''}`}
+              title={collapsed ? label : undefined}
+            >
+              <span className={styles.iconWrap}>
+                <Icon size={18} strokeWidth={active ? 2.2 : 1.85} />
+              </span>
+              {!collapsed && <span className={styles.navLabel}>{label}</span>}
+            </Link>
+          )
+        })}
       </nav>
 
-      {/* Toggle */}
-      <button className={styles.toggle} onClick={onToggle} aria-label="Toggle sidebar">
-        {collapsed ? <ChevronRight size={16}/> : <ChevronLeft size={16}/>}
-      </button>
+      {/* Bottom controls */}
+      <div className={styles.footerControls}>
+        <button
+          className={styles.themeToggle}
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          <span className={styles.iconWrap}>
+            {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
+          </span>
+          {!collapsed && <span>{theme === 'dark' ? 'Warm Ivory' : 'Midnight Mode'}</span>}
+        </button>
+
+        <button
+          className={styles.toggle}
+          onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <ChevronRight size={16}/> : <ChevronLeft size={16}/>}
+        </button>
+      </div>
     </aside>
   )
 }

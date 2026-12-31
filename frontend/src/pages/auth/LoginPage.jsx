@@ -160,7 +160,7 @@ export default function LoginPage() {
         </div>
         {notice && <div className={styles.successBox}>{notice}</div>}
         <button type="submit" className="btn btn-primary w-full" disabled={busy}
-                style={{ justifyContent:'center', marginTop:'.2rem', background:'#0A1B33', borderColor:'#0A1B33' }}>
+                style={{ justifyContent:'center', marginTop:'.2rem', padding:'.78rem 1.2rem' }}>
           {busy ? <><span className="spinner" style={{ width:14, height:14 }}/> Signing in…</> : 'Sign In'}
         </button>
         <button type="button" onClick={handleForgot}

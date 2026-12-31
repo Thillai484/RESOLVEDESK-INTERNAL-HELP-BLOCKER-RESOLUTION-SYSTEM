@@ -1,15 +1,16 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useDashboard, greeting } from './useDashboard'
-import DashboardShell from '../../components/dashboard/DashboardShell'
-import styles from './AgentDashboard.module.css'
-import { Ticket, Clock, TrendingUp, CheckCircle, Inbox, ArrowRight } from 'lucide-react'
+import DashboardShell, { AnimatedNumber } from '../../components/dashboard/DashboardShell'
+import RecentRequests from './RecentRequests'
+import styles from '../../components/dashboard/DashboardShell.module.css'
+import { Ticket, Clock, TrendingUp, CheckCircle, Inbox, ArrowRight, Gauge, BarChart3 } from 'lucide-react'
 
 const STAT_CARDS = [
-  { key:'totalRequests',      label:'My Assigned',      icon:Ticket,      color:'#2563EB' },
-  { key:'openRequests',       label:'New / Unassigned', icon:Clock,        color:'#F59E0B' },
-  { key:'inProgressRequests', label:'In Progress',       icon:TrendingUp,   color:'#8B5CF6' },
-  { key:'resolvedRequests',   label:'Resolved',          icon:CheckCircle,  color:'#10B981' },
+  { key:'totalRequests',      label:'My Assigned',      icon:Ticket,      color:'#153A75', bg:'rgba(21,58,117,0.1)' },
+  { key:'openRequests',       label:'New / Unassigned', icon:Clock,       color:'#B58E43', bg:'rgba(197,160,89,0.14)' },
+  { key:'inProgressRequests', label:'In Progress',      icon:TrendingUp,  color:'#147A7B', bg:'rgba(20,122,123,0.1)' },
+  { key:'resolvedRequests',   label:'Resolved',         icon:CheckCircle, color:'#177E5C', bg:'rgba(23,126,92,0.1)' },
 ]
 
 export default function AgentDashboard() {
@@ -17,13 +18,17 @@ export default function AgentDashboard() {
   const { stats, recent, loading } = useDashboard()
 
   const quickActions = [
-    { to:'/requests', label:'View Queue', icon:Inbox },
+    { to:'/requests?view=mine',  label:'My Assigned Queue', icon:Inbox },
+    { to:'/requests?status=NEW', label:'Pending Queue',     icon:Ticket },
+    { to:'/agent/sla',           label:'SLA Tracking',      icon:Gauge },
+    { to:'/agent/performance',   label:'My Performance',    icon:BarChart3 },
   ]
 
   return (
     <DashboardShell
+      eyebrow={`${companyName || 'Organization'} · Support Workspace`}
       title={`${greeting()}, ${profile?.fullName?.split(' ')[0]}`}
-      subtitle={`${companyName} · Support agent — your request queue`}
+      subtitle="Stay focused on your assigned requests, SLA commitments, and rapid resolutions."
       roleBadge="SUPPORT_AGENT"
       actions={quickActions.map(q => (
         <Link key={q.to} to={q.to} className={styles.actionLink}>
@@ -33,40 +38,46 @@ export default function AgentDashboard() {
         </Link>
       ))}
     >
-      {/* Stat cards */}
+      {/* Focused Queue Hero */}
+      <div className={styles.heroBanner} style={{ background: 'linear-gradient(125deg, #071326 0%, #0E3451 65%, #147A7B 100%)' }}>
+        <div className={styles.heroIconWrap}><Inbox size={22}/></div>
+        <div className={styles.heroBody}>
+          <div className={styles.heroTitle}>Work the Support Queue</div>
+          <div className={styles.heroSub}>
+            Review assigned tickets, update statuses, attach internal notes, and keep employees informed.
+          </div>
+        </div>
+        <Link to="/requests?view=mine" className={styles.heroBtn}>
+          Open Queue <ArrowRight size={14}/>
+        </Link>
+      </div>
+
+      {/* Animated KPI cards */}
       <div className={styles.statsGrid}>
-        {STAT_CARDS.map(c => (
-          <div key={c.key} className={styles.statCard}>
-            <div className={styles.statIcon} style={{ color:c.color, background: c.color + '15' }}><c.icon size={20}/></div>
+        {STAT_CARDS.map((c, idx) => (
+          <div key={c.key} className={styles.statCard} style={{ animationDelay: `${0.08 + idx * 0.05}s` }}>
+            <div className={styles.statIcon} style={{ color: c.color, background: c.bg }}>
+              <c.icon size={20}/>
+            </div>
             <div className={styles.statBody}>
-              <div className={styles.statValue}>{stats?.[c.key] ?? 0}</div>
+              <div className={styles.statValue}><AnimatedNumber value={stats?.[c.key] ?? 0}/></div>
               <div className={styles.statLabel}>{c.label}</div>
             </div>
           </div>
         ))}
       </div>
 
-      {/* CTA card */}
-      <div className={styles.ctaCard}>
-        <Inbox size={28} className={styles.ctaIcon}/>
-        <div className={styles.ctaBody}>
-          <div className={styles.ctaTitle}>Work the queue</div>
-          <div className={styles.ctaSub}>
-            Accept unassigned requests, update statuses and communicate with employees.
-          </div>
-        </div>
-        <Link to="/requests" className={styles.ctaBtn}>
-          View Queue <ArrowRight size={14}/>
-        </Link>
-      </div>
-
       {/* Recent requests */}
       <div className={styles.glassCard} style={{ padding:0 }}>
-        <div style={{ padding:'1rem 1.5rem', borderBottom:'1px solid #E2E8F0', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-          <h3 style={{ fontWeight:600, fontSize:'1rem', color:'#0F172A' }}>Recent Requests</h3>
-          <Link to="/requests" className={styles.viewAll}>View all →</Link>
+        <div className={styles.cardHeadFlush}>
+          <h3 className={styles.cardTitle}>
+            <Ticket size={17} style={{ color: 'var(--role-accent)' }}/> Recent Requests
+          </h3>
+          <Link to="/requests" className={styles.viewAll}>
+            View all <ArrowRight size={13}/>
+          </Link>
         </div>
-        <div style={{ padding:'1rem 1.5rem' }}>
+        <div style={{ padding:'0.5rem 0.75rem 0.75rem' }}>
           <RecentRequests requests={recent} loading={loading}/>
         </div>
       </div>

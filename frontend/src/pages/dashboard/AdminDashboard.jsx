@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminApi } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
-import DashboardShell from '../../components/dashboard/DashboardShell'
-import styles from './AdminDashboard.module.css'
-import { Users, Building2, Mail, Clock, ArrowRight, UserCheck, Activity } from 'lucide-react'
+import DashboardShell, { AnimatedNumber } from '../../components/dashboard/DashboardShell'
+import styles from '../../components/dashboard/DashboardShell.module.css'
+import { Users, Building2, Mail, Clock, ArrowRight, UserCheck, Activity, Shield } from 'lucide-react'
 
 const STAT_CARDS = [
-  { key:'totalUsers',        label:'Total Users',          icon:Users,     color:'#4F46E5' },
-  { key:'totalDepartments',  label:'Departments',          icon:Building2, color:'#C9A84C' },
-  { key:'totalInvitations',  label:'Total Invited',        icon:Mail,      color:'#F59E0B' },
-  { key:'pendingInvitations',label:'Pending Invitations',  icon:Clock,     color:'#EF4444' },
-  { key:'activeUsers',       label:'Active Users',         icon:UserCheck, color:'#16A34A' },
+  { key:'totalUsers',         label:'Total Users',         icon:Users,     color:'#153A75', bg:'rgba(21,58,117,0.1)' },
+  { key:'activeUsers',        label:'Active Users',        icon:UserCheck, color:'#177E5C', bg:'rgba(23,126,92,0.1)' },
+  { key:'totalDepartments',   label:'Departments',         icon:Building2, color:'#B58E43', bg:'rgba(197,160,89,0.14)' },
+  { key:'totalInvitations',   label:'Total Invited',       icon:Mail,      color:'#4B2C94', bg:'rgba(75,44,148,0.1)' },
+  { key:'pendingInvitations', label:'Pending Invites',     icon:Clock,     color:'#B83232', bg:'rgba(184,50,50,0.1)' },
 ]
 
 export default function AdminDashboard() {
@@ -26,24 +26,33 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false))
   }, [])
 
-  if (loading) return <div className="page-container"><div style={{ display:'flex', justifyContent:'center', padding:'3rem' }}><div className="spinner" style={{ width:32, height:32 }}/></div></div>
+  if (loading) {
+    return (
+      <div className="page-container">
+        <div style={{ display:'flex', justifyContent:'center', padding:'4rem' }}>
+          <div className="spinner" style={{ width:32, height:32 }}/>
+        </div>
+      </div>
+    )
+  }
 
   const d = data || {}
   const co = d.company || {}
   const companyName = co.name || 'Company'
-  const companyLogo = co.logoUrl
 
   const quickActions = [
-    { to:'/admin/invitations', label:'Invite Employee', icon:Mail },
+    { to:'/admin/invitations', label:'Invite Employee',  icon:Mail },
     { to:'/admin/employees',   label:'Manage Employees', icon:Users },
-    { to:'/admin/departments', label:'Departments', icon:Building2 },
-    { to:'/admin/company',    label:'Company Profile', icon:Building2 },
+    { to:'/admin/departments', label:'Departments',      icon:Building2 },
+    { to:'/admin/sla',         label:'SLA Policies',     icon:Clock },
+    { to:'/admin/company',     label:'Company Profile',  icon:Shield },
   ]
 
   return (
     <DashboardShell
+      eyebrow="Company Command Center"
       title={companyName}
-      subtitle={`Welcome back, ${user?.displayName?.split(' ')[0] || user?.email}`}
+      subtitle={`Welcome back, ${user?.displayName?.split(' ')[0] || user?.email} · Oversee users, governance, and workspace configuration.`}
       roleBadge="ADMIN"
       actions={quickActions.map(q => (
         <Link key={q.to} to={q.to} className={styles.actionLink}>
@@ -53,43 +62,64 @@ export default function AdminDashboard() {
         </Link>
       ))}
     >
-      {/* Stat cards */}
-      <div className="statsGrid">
-        {STAT_CARDS.map(c => (
-          <div key={c.key} className="statCard">
-            <div className="statIcon" style={{ color:c.color, background: c.color + '15' }}><c.icon size={20}/></div>
-            <div className="statBody">
-              <div className="statValue">{d[c.key] ?? 0}</div>
-              <div className="statLabel">{c.label}</div>
+      {/* Executive hero strip */}
+      <div className={styles.heroBanner}>
+        <div className={styles.heroIconWrap}><Shield size={22}/></div>
+        <div className={styles.heroBody}>
+          <div className={styles.heroTitle}>Organization Governance Ready</div>
+          <div className={styles.heroSub}>
+            Invite team members, assign roles &amp; departments, and monitor company-wide audit activity.
+          </div>
+        </div>
+        <Link to="/admin/invitations" className={styles.heroBtn}>
+          Invite Member <ArrowRight size={14}/>
+        </Link>
+      </div>
+
+      {/* Animated KPI cards */}
+      <div className={styles.statsGrid}>
+        {STAT_CARDS.map((c, idx) => (
+          <div key={c.key} className={styles.statCard} style={{ animationDelay: `${0.08 + idx * 0.05}s` }}>
+            <div className={styles.statIcon} style={{ color: c.color, background: c.bg }}>
+              <c.icon size={20}/>
+            </div>
+            <div className={styles.statBody}>
+              <div className={styles.statValue}><AnimatedNumber value={d[c.key] ?? 0}/></div>
+              <div className={styles.statLabel}>{c.label}</div>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Recent activity */}
-      <div className="glassCard">
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'.9rem' }}>
-          <h3 style={{ fontWeight:600, fontSize:'1rem', display:'flex', alignItems:'center', gap:'.5rem', color:'#0F172A' }}>
-            <Activity size={16}/> Recent Activity
+      {/* Recent audit activity */}
+      <div className={styles.glassCard}>
+        <div className={styles.cardHead}>
+          <h3 className={styles.cardTitle}>
+            <Activity size={17} style={{ color: 'var(--color-gold)' }}/> Recent Security &amp; Audit Activity
           </h3>
-          <Link to="/admin/audit" className={styles.viewAll}>View all</Link>
+          <Link to="/admin/audit" className={styles.viewAll}>
+            View all <ArrowRight size={13}/>
+          </Link>
         </div>
+
         {(d.recentActivities || []).length === 0 ? (
           <div className={styles.emptyState}>
-            <Activity size={32} style={{ color:'#94A3B8' }}/>
-            <p>No recent activity</p>
+            <Activity size={32}/>
+            <p>No recent activity recorded yet</p>
           </div>
         ) : (
           <div className={styles.activityList}>
             {d.recentActivities.map((a, idx) => (
               <div key={idx} className={styles.activityItem}>
                 <div>
-                  <div className={styles.activityAction}>{a.action?.replace(/_/g,' ')}</div>
+                  <div className={styles.activityAction}>{a.action?.replace(/_/g, ' ')}</div>
                   <div className={styles.activityMeta}>
                     {a.performedBy || 'System'}{a.entityType ? ` · ${a.entityType}` : ''}{a.details ? ` — ${a.details}` : ''}
                   </div>
                 </div>
-                <div className={styles.activityTime}>{a.createdAt ? new Date(a.createdAt).toLocaleString() : ''}</div>
+                <div className={styles.activityTime}>
+                  {a.createdAt ? new Date(a.createdAt).toLocaleString() : ''}
+                </div>
               </div>
             ))}
           </div>

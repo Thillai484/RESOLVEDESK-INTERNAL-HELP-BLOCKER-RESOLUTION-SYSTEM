@@ -215,9 +215,21 @@ public class AuthService {
             FirebaseToken decoded = verifyToken(dto.idToken());
             uid = decoded.getUid();
             email = decoded.getEmail();
-            fullName = decoded.getName() != null ? decoded.getName() : dto.fullName();
+            if (email == null || email.isBlank()) {
+                throw new BadRequestException("Google account did not provide an email address");
+            }
+            fullName = decoded.getName() != null && !decoded.getName().isBlank()
+                    ? decoded.getName()
+                    : (dto.fullName() != null && !dto.fullName().isBlank()
+                        ? dto.fullName().trim() : email.split("@")[0]);
             avatarUrl = decoded.getPicture();
         } else {
+            if (dto.fullName() == null || dto.fullName().isBlank()) {
+                throw new BadRequestException("Full name is required");
+            }
+            if (dto.email() == null || dto.email().isBlank()) {
+                throw new BadRequestException("Email address is required");
+            }
             if (dto.password() == null || dto.confirmPassword() == null
                     || !dto.password().equals(dto.confirmPassword())) {
                 throw new BadRequestException("Password and confirm password do not match");

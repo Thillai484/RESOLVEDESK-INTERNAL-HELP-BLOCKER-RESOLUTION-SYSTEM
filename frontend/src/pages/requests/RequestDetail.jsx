@@ -7,12 +7,13 @@ import ToastContainer from '../../components/common/Toast'
 import StatusBadge from '../../components/common/StatusBadge'
 import PriorityBadge from '../../components/common/PriorityBadge'
 import { formatDateTime, timeAgo } from '../../utils/formatters'
-import { ChevronLeft, Send, Lock, User, Clock, ArrowRight, Paperclip, Mic, ChevronDown } from 'lucide-react'
+import { ChevronLeft, Send, Lock, User, Clock, ArrowRight, Paperclip, Mic, ChevronDown, FileCheck2 } from 'lucide-react'
 import SlaIndicator from '../../components/common/SlaIndicator'
 import FileUpload from '../../components/common/FileUpload'
 import AttachmentList from '../../components/common/AttachmentList'
 import VoiceRecorder from '../../components/common/VoiceRecorder'
 import VoiceRecordingList from '../../components/common/VoiceRecordingList'
+import ResolutionModal from '../../components/common/ResolutionModal'
 
 const ROLE_LABEL = { ADMIN:'Admin', MANAGER:'Manager', SUPPORT_AGENT:'Support Agent', EMPLOYEE:'Employee' }
 
@@ -42,7 +43,16 @@ export default function RequestDetail() {
   const [isInternal, setIsInternal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [tab,       setTab]      = useState('comments')
-  const [openSection, setOpenSection] = useState(null) // 'attachments' | 'voice' | null
+  const [showAttachments, setShowAttachments] = useState(true)
+  const [showVoice, setShowVoice] = useState(true)
+  const [mediaVersion, setMediaVersion] = useState(0)
+  const [hasResolutionPdf, setHasResolutionPdf] = useState(false)
+  const [pendingResolutionStatus, setPendingResolutionStatus] = useState(null)
+
+  const handleMediaUpdated = () => {
+    setMediaVersion(v => v + 1)
+    load()
+  }
 
   const load = async () => {
     try {
@@ -84,13 +94,32 @@ export default function RequestDetail() {
   const handleStatusChange = async (e) => {
     const status = e.target.value
     if (!status) return
+    // Require Resolution Report PDF before completing a request
+    if ((status === 'RESOLVED' || status === 'CLOSED') && !hasResolutionPdf) {
+      setPendingResolutionStatus(status)
+      return
+    }
     try {
       await requestsApi.updateStatus(id, { status, comment: `Status changed to ${status}` })
       await load()
       success('Status updated')
     } catch (err) {
-      showError(err.response?.data?.message || 'Invalid transition')
+      const msg = err.response?.data?.message || 'Invalid transition'
+      if (msg.toLowerCase().includes('resolution report pdf')) {
+        setPendingResolutionStatus(status)
+        return
+      }
+      showError(msg)
     }
+  }
+
+  const handleResolutionConfirm = async (resolutionComment) => {
+    const target = pendingResolutionStatus || 'RESOLVED'
+    await requestsApi.updateStatus(id, { status: target, comment: resolutionComment })
+    setPendingResolutionStatus(null)
+    setMediaVersion(v => v + 1)
+    await load()
+    success(`Resolution report uploaded & request marked ${target.replace(/_/g, ' ')}`)
   }
 
   const handleAssign = async (e) => {
@@ -119,11 +148,22 @@ export default function RequestDetail() {
   if (!request) return null
 
   const nextStatuses = VALID_NEXT[request.status] || []
-  const canChangeStatus = isAgent || isAdmin || isManager
+  // Only assigned Support Agent or Manager can change request status; Admin only assigns.
+  const canChangeStatus = isManager || (isAgent && request.assignedTo?.id === profile?.id)
 
   return (
     <div className="page-container">
       <ToastContainer toasts={toasts}/>
+      {pendingResolutionStatus && (
+        <ResolutionModal
+          entityType="request"
+          entityId={id}
+          targetStatus={pendingResolutionStatus}
+          titleLabel={request.requestNumber}
+          onClose={() => setPendingResolutionStatus(null)}
+          onConfirm={handleResolutionConfirm}
+        />
+      )}
       <button className="btn btn-ghost" onClick={() => navigate('/requests')} style={{ marginBottom:'1rem', paddingLeft:0 }}>
         <ChevronLeft size={16}/> Back
       </button>
@@ -226,7 +266,7 @@ export default function RequestDetail() {
           {canChangeStatus && nextStatuses.length > 0 && (
             <div className="card">
               <p className="form-label" style={{ marginBottom:'.5rem' }}>Change Status</p>
-              <select className="form-input form-select" defaultValue="" onChange={handleStatusChange}>
+              <select className="form-input form-select" value="" onChange={handleStatusChange}>
                 <option value="">Select new status</option>
                 {nextStatuses.map(s => <option key={s} value={s}>{s.replace(/_/g,' ')}</option>)}
               </select>
@@ -245,6 +285,9 @@ export default function RequestDetail() {
                   </option>
                 ))}
               </select>
+              <p style={{ fontSize:'.75rem', color:'var(--color-text-muted)', marginTop:'.55rem', lineHeight:1.45 }}>
+                Assign this request to a Support Agent or Manager. Only they can update its status and upload the resolution PDF.
+              </p>
             </div>
           )}
 
@@ -263,32 +306,46 @@ export default function RequestDetail() {
             <SlaIndicator requestId={id}/>
           </div>
 
-          {/* Attachments (collapsible) */}
+          {/* Resolution Report PDF highlight card */}
+          {hasResolutionPdf && (
+            <div className="card" style={{ border: '1px solid rgba(197,160,89,0.55)' }}>
+              <p style={{ fontWeight: 700, fontSize: '.9rem', display: 'flex', alignItems: 'center', gap: '.45rem', marginBottom: '.75rem' }}>
+                <FileCheck2 size={16} style={{ color: 'var(--color-gold)' }}/> Resolution Report (PDF)
+              </p>
+              <AttachmentList requestId={id} refreshKey={mediaVersion} purposeFilter="RESOLUTION" emptyText="No resolution report uploaded yet"/>
+            </div>
+          )}
+
+          {/* Attachments (expanded by default so Admin/Manager/Agent see immediately) */}
           <div className="card" style={{ padding:0, overflow:'hidden' }}>
-            <button onClick={() => setOpenSection(s => s === 'attachments' ? null : 'attachments')}
+            <button onClick={() => setShowAttachments(s => !s)}
               style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between',
                 padding:'.9rem 1rem', background:'none', border:'none', cursor:'pointer',
                 fontWeight:600, fontSize:'.9rem', color:'var(--color-text)' }}>
               <span style={{ display:'flex', alignItems:'center', gap:'.5rem' }}>
-                <Paperclip size={15}/> Attachments
+                <Paperclip size={15}/> Attachments (Images / PDFs)
               </span>
               <ChevronDown size={16} style={{
                 color:'var(--color-text-muted)',
-                transform: openSection === 'attachments' ? 'rotate(180deg)' : 'none',
+                transform: showAttachments ? 'rotate(180deg)' : 'none',
                 transition:'transform .2s ease',
               }}/>
             </button>
-            {openSection === 'attachments' && (
+            {showAttachments && (
               <div style={{ padding:'0 1rem 1rem', display:'flex', flexDirection:'column', gap:'1rem' }}>
-                <AttachmentList requestId={id}/>
-                <FileUpload requestId={id} onUploaded={load}/>
+                <AttachmentList
+                  requestId={id}
+                  refreshKey={mediaVersion}
+                  onLoaded={list => setHasResolutionPdf(list.some(a => a.purpose === 'RESOLUTION'))}
+                />
+                {!isAdmin && <FileUpload requestId={id} onUploaded={handleMediaUpdated}/>}
               </div>
             )}
           </div>
 
-          {/* Voice messages (collapsible) */}
+          {/* Voice messages (expanded by default so Admin/Manager/Agent see immediately) */}
           <div className="card" style={{ padding:0, overflow:'hidden' }}>
-            <button onClick={() => setOpenSection(s => s === 'voice' ? null : 'voice')}
+            <button onClick={() => setShowVoice(s => !s)}
               style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between',
                 padding:'.9rem 1rem', background:'none', border:'none', cursor:'pointer',
                 fontWeight:600, fontSize:'.9rem', color:'var(--color-text)' }}>
@@ -297,14 +354,14 @@ export default function RequestDetail() {
               </span>
               <ChevronDown size={16} style={{
                 color:'var(--color-text-muted)',
-                transform: openSection === 'voice' ? 'rotate(180deg)' : 'none',
+                transform: showVoice ? 'rotate(180deg)' : 'none',
                 transition:'transform .2s ease',
               }}/>
             </button>
-            {openSection === 'voice' && (
+            {showVoice && (
               <div style={{ padding:'0 1rem 1rem', display:'flex', flexDirection:'column', gap:'1rem' }}>
-                <VoiceRecordingList requestId={id}/>
-                <VoiceRecorder requestId={id} onSaved={load}/>
+                <VoiceRecordingList requestId={id} refreshKey={mediaVersion}/>
+                {!isAdmin && <VoiceRecorder requestId={id} onSaved={handleMediaUpdated}/>}
               </div>
             )}
           </div>

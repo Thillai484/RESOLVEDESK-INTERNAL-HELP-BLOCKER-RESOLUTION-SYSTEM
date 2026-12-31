@@ -18,6 +18,10 @@ public class VoiceRecording {
     private Request request;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "blocker_id")
+    private BlockerImpact blocker;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "uploaded_by", nullable = false)
     private Profile uploadedBy;
 
@@ -43,6 +47,7 @@ public class VoiceRecording {
 
     public UUID getId() { return id; }
     public Request getRequest() { return request; }
+    public BlockerImpact getBlocker() { return blocker; }
     public Profile getUploadedBy() { return uploadedBy; }
     public String getStoragePath() { return storagePath; }
     public String getDownloadUrl() { return downloadUrl; }
@@ -59,6 +64,7 @@ public class VoiceRecording {
     public static class Builder {
         private final VoiceRecording vr = new VoiceRecording();
         public Builder request(Request v)              { vr.request = v; return this; }
+        public Builder blocker(BlockerImpact v)        { vr.blocker = v; return this; }
         public Builder uploadedBy(Profile v)           { vr.uploadedBy = v; return this; }
         public Builder storagePath(String v)           { vr.storagePath = v; return this; }
         public Builder downloadUrl(String v)           { vr.downloadUrl = v; return this; }
