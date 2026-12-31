@@ -1,36 +1,31 @@
 import api from './api'
-import { storage } from './firebase'
-import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage'
 
-/** Upload a file to Firebase Storage and return { storagePath, downloadUrl } */
+/**
+ * Upload a file to backend storage (POST /files/upload, multipart).
+ * Returns { storagePath, downloadUrl } — downloadUrl is an HMAC-signed
+ * link that works in <a>, <audio> and <img> without auth headers.
+ */
 export async function uploadToStorage(file, folder, onProgress) {
-  const ext       = file.name.split('.').pop()
-  const timestamp = Date.now()
-  const path      = `${folder}/${timestamp}_${file.name}`
-  const storageRef = ref(storage, path)
+  const form = new FormData()
+  form.append('file', file)
+  if (folder) form.append('folder', folder)
 
-  return new Promise((resolve, reject) => {
-    const task = uploadBytesResumable(storageRef, file)
-    task.on(
-      'state_changed',
-      snap => {
-        if (onProgress) {
-          onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100))
-        }
-      },
-      reject,
-      async () => {
-        const downloadUrl = await getDownloadURL(task.snapshot.ref)
-        resolve({ storagePath: path, downloadUrl })
+  const res = await api.post('/files/upload', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (e) => {
+      if (onProgress && e.total) {
+        onProgress(Math.round((e.loaded / e.total) * 100))
       }
-    )
+    },
   })
+  return res.data // { storagePath, downloadUrl }
 }
 
-/** Delete a file from Firebase Storage by its path */
+/** Delete a stored file from backend storage by its path */
 export async function deleteFromStorage(storagePath) {
+  if (!storagePath) return
   try {
-    await deleteObject(ref(storage, storagePath))
+    await api.delete('/files/object', { data: { storagePath } })
   } catch (e) {
     console.warn('Storage delete failed (file may already be gone):', e.message)
   }

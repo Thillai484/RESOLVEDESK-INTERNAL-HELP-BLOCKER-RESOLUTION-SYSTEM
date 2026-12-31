@@ -34,6 +34,7 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/verify","/auth/register","/auth/register-company","/auth/invitation/**","/setup/**").permitAll()
+                .requestMatchers("/files/download").permitAll() // HMAC-signed public file links
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/manager/**").hasAnyRole("ADMIN","MANAGER")
