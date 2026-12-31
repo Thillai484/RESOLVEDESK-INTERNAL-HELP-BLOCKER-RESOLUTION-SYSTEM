@@ -63,7 +63,6 @@ const NAV_ITEMS = {
     { to: '/blockers/new',         icon: AlertTriangle,   label: 'Report Blocker'       },
     { to: '/requests',             icon: Ticket,          label: 'My Requests'          },
     { to: '/blockers',             icon: ClipboardList,   label: 'My Blockers'          },
-    { to: '/requests?history=1',   icon: Clock,           label: 'Request History'      },
     { to: '/notifications',        icon: Bell,            label: 'Notifications'        },
     { to: '/profile',              icon: Shield,          label: 'My Profile'           },
   ],

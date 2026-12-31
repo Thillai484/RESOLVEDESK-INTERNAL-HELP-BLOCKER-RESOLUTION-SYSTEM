@@ -25,7 +25,6 @@ export default function RequestsPage() {
   const [priority, setPriority] = useState(searchParams.get('priority') || '')
   const mine       = searchParams.get('view') === 'mine' || searchParams.get('mine') === '1'
   const statusesParam = searchParams.get('statuses') || ''
-  const history    = searchParams.get('history') === '1'
 
   const totalPages = Math.ceil(total / 20)
 
@@ -36,7 +35,6 @@ export default function RequestsPage() {
     if (status)         params.status   = status
     if (priority)       params.priority = priority
     if (statusesParam)      params.statuses = statusesParam
-    // history=1 shows ALL of the user's requests (no status filter)
     if (mine && isAgent) params.mine    = true
     requestsApi.list(params)
       .then(r => { setRequests(r.data.content); setTotal(r.data.totalElements) })
@@ -53,7 +51,7 @@ export default function RequestsPage() {
     setPage(0)
   }, [searchParams])
 
-  useEffect(() => { load(0) }, [status, priority, mine, statusesParam, history])
+  useEffect(() => { load(0) }, [status, priority, mine, statusesParam])
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -65,13 +63,11 @@ export default function RequestsPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            {history ? 'Request History'
-              : statusesParam === 'RESOLVED,CLOSED' ? 'Resolved Requests'
+            {statusesParam === 'RESOLVED,CLOSED' ? 'Resolved Requests'
               : isEmployee ? 'My Requests' : 'Requests'}
           </h1>
           <p className="page-subtitle">
-            {history ? 'All requests you have submitted'
-              : statusesParam === 'RESOLVED,CLOSED' ? 'Completed requests (resolved and closed)'
+            {statusesParam === 'RESOLVED,CLOSED' ? 'Completed requests (resolved and closed)'
               : mine ? 'Requests assigned to you'
               : isEmployee ? 'Your support requests' : 'All support requests'}
           </p>

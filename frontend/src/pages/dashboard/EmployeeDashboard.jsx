@@ -21,7 +21,7 @@ export default function EmployeeDashboard() {
     { to:'/requests/new',      label:'Create Request',  icon:Plus },
     { to:'/blockers/new',      label:'Report Blocker',  icon:LifeBuoy },
     { to:'/requests',          label:'My Requests',     icon:Ticket },
-    { to:'/requests?history=1',label:'Request History', icon:Clock },
+    { to:'/blockers',          label:'My Blockers',     icon:Clock },
   ]
 
   return (
