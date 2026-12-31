@@ -65,6 +65,7 @@ export const requestsApi = {
 export const directoryApi = {
   agents:           ()   => api.get('/directory/agents'),
   assignable:       ()   => api.get('/directory/assignable'),
+  resolvers:        ()   => api.get('/directory/resolvers'),
   myDepartments:    ()   => api.get('/directory/my-departments'),
   departmentMembers:(id) => api.get('/directory/department-members', { params: { departmentId: id } }),
 }
@@ -79,7 +80,10 @@ export const blockersApi = {
   create:         (data)   => api.post('/blockers', data),
   list:           (params) => api.get('/blockers', { params }),
   getById:        (id)     => api.get(`/blockers/${id}`),
-  updateStatus:   (id, status) => api.patch(`/blockers/${id}/status`, { status }),
+  updateStatus:   (id, status, resolutionAmount) => api.patch(`/blockers/${id}/status`, {
+    status,
+    ...(resolutionAmount != null && resolutionAmount !== '' ? { resolutionAmount } : {}),
+  }),
   impactAnalysis: ()       => api.get('/blockers/impact-analysis'),
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { blockersApi } from '../../services/api'
+import { blockersApi, directoryApi } from '../../services/api'
 import api from '../../services/api'
 import { uploadToStorage, fileApi } from '../../services/fileApi'
 import { useToast } from '../../hooks/useToast'
@@ -29,12 +29,13 @@ export default function NewBlockerPage() {
   const navigate = useNavigate()
   const { toasts, success, error: showError, warning } = useToast()
   const [depts, setDepts] = useState([])
+  const [resolvers, setResolvers] = useState([])
   const [loading, setLoading] = useState(false)
   const [statusText, setStatusText] = useState('')
   const [form, setForm] = useState({
     title: '', description: '', affectedDepartmentId: '', affectedEmployeesCount: 1,
     affectedProject: '', affectedProcess: '', startDate: '', durationDays: '',
-    priority: 'MEDIUM', impactDescription: '',
+    priority: 'MEDIUM', impactDescription: '', responsibleOwnerId: '',
   })
 
   // Staged proof / evidence files
@@ -57,6 +58,7 @@ export default function NewBlockerPage() {
 
   useEffect(() => {
     api.get('/departments').then(r => setDepts(r.data || [])).catch(() => {})
+    directoryApi.resolvers().then(r => setResolvers(r.data || [])).catch(() => {})
     return () => {
       clearInterval(timerRef.current)
       if (mediaRef.current) mediaRef.current.stream?.getTracks().forEach(t => t.stop())
@@ -167,6 +169,7 @@ export default function NewBlockerPage() {
     try {
       const res = await blockersApi.create({
         ...form,
+        responsibleOwnerId: form.responsibleOwnerId || null,
         affectedEmployeesCount: parseInt(form.affectedEmployeesCount, 10) || 0,
         durationDays: form.durationDays ? parseInt(form.durationDays, 10) : null,
         startDate: form.startDate || null,
@@ -296,6 +299,30 @@ export default function NewBlockerPage() {
             <label className="form-label">Duration (days)</label>
             <input className="form-input" type="number" min={0} value={form.durationDays} onChange={e => set('durationDays', e.target.value)} placeholder="Estimated duration"/>
           </div>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Send To (Support Agent / Manager)</label>
+          <select className="form-input form-select" value={form.responsibleOwnerId} onChange={e => set('responsibleOwnerId', e.target.value)}>
+            <option value="">Let Admin monitor &amp; route</option>
+            {resolvers.some(u => u.role === 'SUPPORT_AGENT') && (
+              <optgroup label="Support Agents">
+                {resolvers.filter(u => u.role === 'SUPPORT_AGENT').map(u => (
+                  <option key={u.id} value={u.id}>{u.fullName} — Support Agent</option>
+                ))}
+              </optgroup>
+            )}
+            {resolvers.some(u => u.role === 'MANAGER') && (
+              <optgroup label="Managers">
+                {resolvers.filter(u => u.role === 'MANAGER').map(u => (
+                  <option key={u.id} value={u.id}>{u.fullName} — Manager</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <span style={{ fontSize: '.74rem', color: 'var(--color-text-muted)', marginTop: '.2rem', display: 'block' }}>
+            Admin always monitors blockers. Pick a Support Agent or Manager to notify them directly.
+          </span>
         </div>
 
         <div className="form-group">

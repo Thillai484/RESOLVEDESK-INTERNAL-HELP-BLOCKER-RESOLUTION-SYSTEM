@@ -113,9 +113,13 @@ export default function RequestDetail() {
     }
   }
 
-  const handleResolutionConfirm = async (resolutionComment) => {
+  const handleResolutionConfirm = async (resolutionComment, resolutionAmount) => {
     const target = pendingResolutionStatus || 'RESOLVED'
-    await requestsApi.updateStatus(id, { status: target, comment: resolutionComment })
+    await requestsApi.updateStatus(id, {
+      status: target,
+      comment: resolutionComment,
+      ...(resolutionAmount != null ? { resolutionAmount } : {}),
+    })
     setPendingResolutionStatus(null)
     setMediaVersion(v => v + 1)
     await load()
@@ -307,11 +311,24 @@ export default function RequestDetail() {
           </div>
 
           {/* Resolution Report PDF highlight card */}
-          {hasResolutionPdf && (
+          {(hasResolutionPdf || request.resolutionAmount != null) && (
             <div className="card" style={{ border: '1px solid rgba(197,160,89,0.55)' }}>
               <p style={{ fontWeight: 700, fontSize: '.9rem', display: 'flex', alignItems: 'center', gap: '.45rem', marginBottom: '.75rem' }}>
                 <FileCheck2 size={16} style={{ color: 'var(--color-gold)' }}/> Resolution Report (PDF)
               </p>
+              {request.resolutionAmount != null && (
+                <div style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  padding: '.55rem .75rem', marginBottom: '.7rem', borderRadius: 'var(--radius-sm)',
+                  background: 'var(--color-gold-soft)', border: '1px solid rgba(197,160,89,0.4)',
+                  fontSize: '.84rem',
+                }}>
+                  <span style={{ color: 'var(--color-text-muted)', fontWeight: 600 }}>Resolution Cost</span>
+                  <span style={{ color: 'var(--color-text)', fontWeight: 800 }}>
+                    ₹{Number(request.resolutionAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
               <AttachmentList requestId={id} refreshKey={mediaVersion} purposeFilter="RESOLUTION" emptyText="No resolution report uploaded yet"/>
             </div>
           )}
@@ -376,6 +393,10 @@ export default function RequestDetail() {
                   : 'Unassigned' },
               { label:'Department', value: request.department?.name },
               { label:'Category',   value: request.category?.name || '—' },
+              ...(request.resolutionAmount != null ? [{
+                label:'Resolution Cost',
+                value: `₹${Number(request.resolutionAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+              }] : []),
               { label:'Due Date',   value: formatDateTime(request.dueDate) },
               { label:'Created',    value: formatDateTime(request.createdAt) },
               { label:'Updated',    value: formatDateTime(request.updatedAt) },

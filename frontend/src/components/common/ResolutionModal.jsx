@@ -21,6 +21,7 @@ export default function ResolutionModal({
   const inputRef = useRef(null)
   const [pdfFile, setPdfFile] = useState(null)
   const [comment, setComment] = useState('')
+  const [amount, setAmount] = useState('')
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState('')
@@ -52,6 +53,15 @@ export default function ResolutionModal({
       setError('Please upload a Resolution Report PDF to complete this ' + entityType + '.')
       return
     }
+    let parsedAmount = null
+    if (amount.trim() !== '') {
+      const n = Number(amount)
+      if (!Number.isFinite(n) || n < 0) {
+        setError('Please enter a valid non-negative amount (or leave blank if no cost).')
+        return
+      }
+      parsedAmount = Number(n.toFixed(2))
+    }
     setBusy(true)
     setError(null)
     try {
@@ -74,7 +84,10 @@ export default function ResolutionModal({
       })
 
       setStep(`Marking ${entityType} as ${targetStatus.replace(/_/g, ' ')}…`)
-      await onConfirm(comment.trim() || `Completed with resolution report: ${pdfFile.name}`)
+      await onConfirm(
+        comment.trim() || `Completed with resolution report: ${pdfFile.name}`,
+        parsedAmount
+      )
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Could not complete resolution upload.')
       setBusy(false)
@@ -169,6 +182,23 @@ export default function ResolutionModal({
               ref={inputRef} type="file" accept=".pdf,application/pdf" hidden
               onChange={e => { pickFile(e.target.files?.[0]); e.target.value = '' }}
             />
+
+            <div className="form-group">
+              <label className="form-label">Resolution Amount / Cost (₹) <span style={{ color: 'var(--color-text-light)', fontWeight: 400 }}>(optional)</span></label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                className="form-input"
+                placeholder="e.g. 1500.00 (enter 0 or leave blank if no cost)"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                disabled={busy}
+              />
+              <span style={{ fontSize: '.74rem', color: 'var(--color-text-muted)' }}>
+                Visible to the Administrator and included in the resolution summary.
+              </span>
+            </div>
 
             {entityType === 'request' && (
               <div className="form-group">

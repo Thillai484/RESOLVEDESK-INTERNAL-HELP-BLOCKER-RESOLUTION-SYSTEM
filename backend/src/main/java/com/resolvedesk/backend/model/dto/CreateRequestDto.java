@@ -10,5 +10,6 @@ public record CreateRequestDto(
         String description,
         @NotNull UUID departmentId,
         UUID categoryId,
-        @NotNull Priority priority
+        @NotNull Priority priority,
+        UUID assignToId
 ) {}

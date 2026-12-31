@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -77,6 +78,9 @@ public class BlockerImpact {
     @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
 
+    @Column(name = "resolution_amount", precision = 12, scale = 2)
+    private BigDecimal resolutionAmount;
+
     @CreationTimestamp @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -102,12 +106,14 @@ public class BlockerImpact {
     public String getImpactDescription() { return impactDescription; }
     public Profile getReportedBy() { return reportedBy; }
     public LocalDateTime getResolvedAt() { return resolvedAt; }
+    public BigDecimal getResolutionAmount() { return resolutionAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 
     public void setId(UUID id) { this.id = id; }
     public void setStatus(BlockerStatus status) { this.status = status; }
     public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+    public void setResolutionAmount(BigDecimal resolutionAmount) { this.resolutionAmount = resolutionAmount; }
 
     public static Builder builder() { return new Builder(); }
     public static class Builder {

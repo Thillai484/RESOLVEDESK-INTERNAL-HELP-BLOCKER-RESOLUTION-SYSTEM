@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { requestsApi, categoriesApi } from '../../services/api'
+import { requestsApi, categoriesApi, directoryApi } from '../../services/api'
 import api from '../../services/api'
 import { useToast } from '../../hooks/useToast'
 import ToastContainer from '../../components/common/Toast'
@@ -9,17 +9,19 @@ import { ChevronLeft } from 'lucide-react'
 export default function NewRequestPage() {
   const navigate = useNavigate()
   const { toasts, success, error: showError } = useToast()
-  const [depts,   setDepts]   = useState([])
-  const [cats,    setCats]    = useState([])
-  const [loading, setLoading] = useState(false)
+  const [depts,     setDepts]     = useState([])
+  const [cats,      setCats]      = useState([])
+  const [resolvers, setResolvers] = useState([])
+  const [loading,   setLoading]   = useState(false)
   const [form, setForm] = useState({
-    title: '', description: '', departmentId: '', categoryId: '', priority: 'MEDIUM',
+    title: '', description: '', departmentId: '', categoryId: '', priority: 'MEDIUM', assignToId: '',
   })
 
   useEffect(() => {
     // /departments is an authenticated but non-admin endpoint
     api.get('/departments').then(r => setDepts(r.data)).catch(() => {})
     api.get('/categories').then(r => setCats(r.data)).catch(() => {})
+    directoryApi.resolvers().then(r => setResolvers(r.data || [])).catch(() => {})
   }, [])
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
@@ -38,6 +40,7 @@ export default function NewRequestPage() {
         departmentId: form.departmentId,
         categoryId:   form.categoryId || null,
         priority:     form.priority,
+        assignToId:   form.assignToId || null,
       }
       const res = await requestsApi.create(payload)
       success('Request created: ' + res.data.requestNumber)
@@ -107,16 +110,43 @@ export default function NewRequestPage() {
           </div>
         </div>
 
-        <div className="form-group" style={{ maxWidth: 260 }}>
-          <label className="form-label">Priority</label>
-          <select className="form-input form-select"
-                  value={form.priority}
-                  onChange={e => set('priority', e.target.value)}>
-            <option value="LOW">Low</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="HIGH">High</option>
-            <option value="CRITICAL">Critical</option>
-          </select>
+        <div className="grid-2">
+          <div className="form-group">
+            <label className="form-label">Priority</label>
+            <select className="form-input form-select"
+                    value={form.priority}
+                    onChange={e => set('priority', e.target.value)}>
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Send To (Support Agent / Manager)</label>
+            <select className="form-input form-select"
+                    value={form.assignToId}
+                    onChange={e => set('assignToId', e.target.value)}>
+              <option value="">Let Admin assign later</option>
+              {resolvers.some(u => u.role === 'SUPPORT_AGENT') && (
+                <optgroup label="Support Agents">
+                  {resolvers.filter(u => u.role === 'SUPPORT_AGENT').map(u => (
+                    <option key={u.id} value={u.id}>{u.fullName} — Support Agent</option>
+                  ))}
+                </optgroup>
+              )}
+              {resolvers.some(u => u.role === 'MANAGER') && (
+                <optgroup label="Managers">
+                  {resolvers.filter(u => u.role === 'MANAGER').map(u => (
+                    <option key={u.id} value={u.id}>{u.fullName} — Manager</option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <span style={{ fontSize: '.74rem', color: 'var(--color-text-muted)', marginTop: '.2rem', display: 'block' }}>
+              Admin always monitors requests. Route directly to a Support Agent or Manager to resolve it faster.
+            </span>
+          </div>
         </div>
 
         <div style={{ display: 'flex', gap: '.75rem', paddingTop: '.5rem' }}>

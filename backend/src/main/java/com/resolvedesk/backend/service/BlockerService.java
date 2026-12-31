@@ -59,8 +59,12 @@ public class BlockerService {
         Profile owner = null;
         if (dto.responsibleOwnerId() != null) {
             owner = profileRepository.findById(dto.responsibleOwnerId())
-                    .filter(p -> p.getCompany().getId().equals(reporter.getCompany().getId()))
-                    .orElse(null);
+                    .filter(p -> p.getCompany().getId().equals(reporter.getCompany().getId())
+                            && Boolean.TRUE.equals(p.getIsActive())
+                            && (p.getRole() == com.resolvedesk.backend.model.enums.Role.SUPPORT_AGENT
+                                || p.getRole() == com.resolvedesk.backend.model.enums.Role.MANAGER))
+                    .orElseThrow(() -> new com.resolvedesk.backend.exception.BadRequestException(
+                            "Target must be an active Support Agent or Manager in your company"));
         }
 
         BlockerImpact blocker = BlockerImpact.builder()
@@ -82,7 +86,24 @@ public class BlockerService {
                 .reportedBy(reporter)
                 .build();
 
-        return blockerRepository.save(blocker);
+        BlockerImpact saved = blockerRepository.save(blocker);
+
+        if (owner != null) {
+            notificationService.send(owner, NotificationType.REQUEST_ASSIGNED,
+                    "New blocker sent to you: " + saved.getTitle(),
+                    "Reported by " + reporter.getFullName(), saved.getId(), "BLOCKER");
+        }
+        final Profile routedOwner = owner;
+        profileRepository.findByCompanyAndRoleAndIsActive(
+                reporter.getCompany(), com.resolvedesk.backend.model.enums.Role.ADMIN, true)
+                .forEach(admin -> notificationService.send(admin, NotificationType.BLOCKER_ESCALATED,
+                        "New blocker reported: " + saved.getTitle(),
+                        routedOwner != null
+                                ? "Sent to " + routedOwner.getFullName()
+                                : "Reported by " + reporter.getFullName(),
+                        saved.getId(), "BLOCKER"));
+
+        return saved;
     }
 
     public Page<BlockerImpact> getAll(Company company, Pageable pageable) {
@@ -156,6 +177,12 @@ public class BlockerService {
 
     @Transactional
     public BlockerImpact updateStatus(UUID id, BlockerStatus newStatus, Profile actor) {
+        return updateStatus(id, newStatus, actor, null);
+    }
+
+    @Transactional
+    public BlockerImpact updateStatus(UUID id, BlockerStatus newStatus, Profile actor,
+                                      java.math.BigDecimal resolutionAmount) {
         if (actor.getRole() == com.resolvedesk.backend.model.enums.Role.ADMIN) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Administrators cannot change blocker status. Only Support Agents and Managers can update status.");
@@ -167,9 +194,23 @@ public class BlockerService {
             throw new com.resolvedesk.backend.exception.BadRequestException(
                     "Please upload a Resolution Report PDF documenting what was solved before resolving this blocker.");
         }
+        if (resolutionAmount != null) {
+            if (resolutionAmount.compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new com.resolvedesk.backend.exception.BadRequestException(
+                        "Resolution amount cannot be negative");
+            }
+            blocker.setResolutionAmount(resolutionAmount);
+        }
         blocker.setStatus(newStatus);
         if (newStatus == BlockerStatus.RESOLVED) {
             blocker.setResolvedAt(LocalDateTime.now());
+            String amountNote = resolutionAmount != null ? " · Amount: ₹" + resolutionAmount.toPlainString() : "";
+            profileRepository.findByCompanyAndRoleAndIsActive(
+                    blocker.getCompany(), com.resolvedesk.backend.model.enums.Role.ADMIN, true)
+                    .forEach(admin -> notificationService.send(admin, NotificationType.STATUS_CHANGED,
+                            "Blocker resolved: " + blocker.getTitle(),
+                            "Resolution report uploaded by " + actor.getFullName() + amountNote,
+                            blocker.getId(), "BLOCKER"));
         }
         if (newStatus == BlockerStatus.ESCALATED) {
             notificationService.send(blocker.getReportedBy(),

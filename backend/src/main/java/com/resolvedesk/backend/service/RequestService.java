@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
@@ -94,6 +95,18 @@ public class RequestService {
         String requestNumber = generateRequestNumber(creator.getCompany());
         LocalDateTime dueDate = calculateDueDate(creator.getCompany(), dto.priority());
 
+        Profile targetResolver = null;
+        if (dto.assignToId() != null) {
+            targetResolver = profileRepository.findById(dto.assignToId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Profile", dto.assignToId().toString()));
+            boolean validRole = targetResolver.getRole() == Role.SUPPORT_AGENT
+                    || targetResolver.getRole() == Role.MANAGER;
+            if (!validRole || !Boolean.TRUE.equals(targetResolver.getIsActive())
+                    || !targetResolver.getCompany().getId().equals(creator.getCompany().getId())) {
+                throw new BadRequestException("Target must be an active Support Agent or Manager in your company");
+            }
+        }
+
         Request request = Request.builder()
                 .company(creator.getCompany())
                 .requestNumber(requestNumber)
@@ -102,13 +115,36 @@ public class RequestService {
                 .department(dept)
                 .category(category)
                 .priority(dto.priority())
-                .status(RequestStatus.NEW)
+                .status(targetResolver != null ? RequestStatus.ASSIGNED : RequestStatus.NEW)
                 .createdBy(creator)
+                .assignedTo(targetResolver)
                 .dueDate(dueDate)
                 .build();
         Request saved = requestRepository.save(request);
 
-        logHistory(saved, creator, "status", null, RequestStatus.NEW.name(), "Request created");
+        logHistory(saved, creator, "status", null, saved.getStatus().name(), "Request created");
+
+        if (targetResolver != null) {
+            assignmentRepository.save(RequestAssignment.builder()
+                    .request(saved).assignedTo(targetResolver).assignedBy(creator)
+                    .notes("Routed directly by requester").isCurrent(true).build());
+            String roleLabel = targetResolver.getRole() == Role.SUPPORT_AGENT ? "Support Agent" : "Manager";
+            logHistory(saved, creator, "assignedTo", "Unassigned", targetResolver.getFullName(),
+                    "Sent directly to " + targetResolver.getFullName() + " (" + roleLabel + ")");
+            notificationService.send(targetResolver, NotificationType.REQUEST_ASSIGNED,
+                    "New request sent to you: " + saved.getRequestNumber(),
+                    saved.getTitle(), saved.getId(), "REQUEST");
+        }
+
+        // Always notify company Admins so they can monitor every incoming request
+        final Profile routedResolver = targetResolver;
+        profileRepository.findByCompanyAndRoleAndIsActive(creator.getCompany(), Role.ADMIN, true)
+                .forEach(admin -> notificationService.send(admin, NotificationType.REQUEST_CREATED,
+                        "New request: " + saved.getRequestNumber(),
+                        saved.getTitle() + (routedResolver != null
+                                ? " (sent to " + routedResolver.getFullName() + ")" : " (awaiting assignment)"),
+                        saved.getId(), "REQUEST"));
+
         return saved;
     }
 
@@ -132,6 +168,15 @@ public class RequestService {
                     "Please upload a Resolution Report PDF documenting what was solved before completing this request.");
         }
 
+        if (dto.resolutionAmount() != null) {
+            if (dto.resolutionAmount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new BadRequestException("Resolution amount cannot be negative");
+            }
+            if (actor.getRole() == Role.SUPPORT_AGENT || actor.getRole() == Role.MANAGER) {
+                request.setResolutionAmount(dto.resolutionAmount());
+            }
+        }
+
         String oldStatus = current.name();
         request.setStatus(next);
 
@@ -139,20 +184,31 @@ public class RequestService {
         if (next == RequestStatus.CLOSED)   request.setClosedAt(LocalDateTime.now());
 
         requestRepository.save(request);
-        logHistory(request, actor, "status", oldStatus, next.name(),
-                dto.comment() != null ? dto.comment() : "Status updated to " + next);
+        String amountNote = (dto.resolutionAmount() != null
+                && (actor.getRole() == Role.SUPPORT_AGENT || actor.getRole() == Role.MANAGER))
+                ? " · Amount: ₹" + dto.resolutionAmount().toPlainString()
+                : "";
+        String historyNote = (dto.comment() != null ? dto.comment() : "Status updated to " + next) + amountNote;
+        logHistory(request, actor, "status", oldStatus, next.name(), historyNote);
 
         // Add optional comment
         if (dto.comment() != null && !dto.comment().isBlank()) {
-            addComment(requestId, actor, new AddCommentDto(dto.comment(), false, null));
+            addComment(requestId, actor, new AddCommentDto(dto.comment() + amountNote, false, null));
         }
 
-        // Notify creator
+        // Notify creator (and Admins when completed so they can review the Resolution PDF & amount)
         notificationService.send(request.getCreatedBy(),
                 NotificationType.STATUS_CHANGED,
                 "Request " + request.getRequestNumber() + " updated",
-                "Status changed to " + next.name(),
+                "Status changed to " + next.name() + amountNote,
                 request.getId(), "REQUEST");
+        if (next == RequestStatus.RESOLVED || next == RequestStatus.CLOSED) {
+            profileRepository.findByCompanyAndRoleAndIsActive(request.getCompany(), Role.ADMIN, true)
+                    .forEach(admin -> notificationService.send(admin, NotificationType.STATUS_CHANGED,
+                            "Request " + request.getRequestNumber() + " " + next.name().toLowerCase(),
+                            "Resolution report uploaded by " + actor.getFullName() + amountNote,
+                            request.getId(), "REQUEST"));
+        }
 
         return request;
     }

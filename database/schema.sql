@@ -177,6 +177,7 @@ CREATE TABLE requests (
     due_date       TIMESTAMP,
     resolved_at    TIMESTAMP,
     closed_at      TIMESTAMP,
+    resolution_amount NUMERIC(12,2),
     created_at     TIMESTAMP      NOT NULL DEFAULT NOW(),
     updated_at     TIMESTAMP      NOT NULL DEFAULT NOW()
 );
@@ -397,6 +398,7 @@ CREATE TABLE blocker_impacts (
     impact_description       TEXT,
     reported_by              UUID           NOT NULL REFERENCES profiles(id),
     resolved_at              TIMESTAMP,
+    resolution_amount        NUMERIC(12,2),
     created_at               TIMESTAMP      NOT NULL DEFAULT NOW(),
     updated_at               TIMESTAMP      NOT NULL DEFAULT NOW()
 );

@@ -55,6 +55,32 @@ public class DirectoryController {
     }
 
     /**
+     * Active Support Agents and Managers in the caller's company.
+     * Available to employees when choosing who to send a request or blocker to.
+     */
+    @GetMapping("/resolvers")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPPORT_AGENT','EMPLOYEE')")
+    public ResponseEntity<List<Map<String, Object>>> resolvers() {
+        Profile me = CurrentUser.get();
+        List<Profile> users = profileRepository.findByCompanyAndRoleInAndIsActive(
+                me.getCompany(),
+                java.util.List.of(Role.SUPPORT_AGENT, Role.MANAGER),
+                true);
+        List<Map<String, Object>> result = users.stream()
+                .sorted(java.util.Comparator.comparing(Profile::getFullName,
+                        java.util.Comparator.nullsLast(String::compareTo)))
+                .map(p -> {
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("id", p.getId());
+                    m.put("fullName", p.getFullName());
+                    m.put("email", p.getEmail());
+                    m.put("role", p.getRole().name());
+                    return m;
+                }).toList();
+        return ResponseEntity.ok(result);
+    }
+
+    /**
      * Users eligible for request assignment: active managers and support
      * agents in the caller's company (admins assign, they are not assignees).
      */

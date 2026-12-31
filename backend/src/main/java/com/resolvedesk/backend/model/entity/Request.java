@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -67,6 +68,9 @@ public class Request {
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
 
+    @Column(name = "resolution_amount", precision = 12, scale = 2)
+    private BigDecimal resolutionAmount;
+
     @CreationTimestamp @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -89,6 +93,7 @@ public class Request {
     public LocalDateTime getDueDate() { return dueDate; }
     public LocalDateTime getResolvedAt() { return resolvedAt; }
     public LocalDateTime getClosedAt() { return closedAt; }
+    public BigDecimal getResolutionAmount() { return resolutionAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 
@@ -106,6 +111,7 @@ public class Request {
     public void setDueDate(LocalDateTime dueDate) { this.dueDate = dueDate; }
     public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
     public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
+    public void setResolutionAmount(BigDecimal resolutionAmount) { this.resolutionAmount = resolutionAmount; }
 
     public static Builder builder() { return new Builder(); }
     public static class Builder {

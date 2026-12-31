@@ -64,8 +64,8 @@ export default function BlockerDetail() {
     }
   }
 
-  const handleResolutionConfirm = async () => {
-    await blockersApi.updateStatus(id, 'RESOLVED')
+  const handleResolutionConfirm = async (_comment, resolutionAmount) => {
+    await blockersApi.updateStatus(id, 'RESOLVED', resolutionAmount)
     setPendingResolve(false)
     setMediaVersion(v => v + 1)
     load()
@@ -120,11 +120,24 @@ export default function BlockerDetail() {
           )}
 
           {/* Resolution Report PDF highlight card */}
-          {hasResolutionPdf && (
+          {(hasResolutionPdf || blocker.resolutionAmount != null) && (
             <div className="card" style={{ border: '1px solid rgba(197,160,89,0.55)' }}>
               <h3 style={{ fontWeight: 700, fontSize: '.96rem', display: 'flex', alignItems: 'center', gap: '.45rem', marginBottom: '.75rem' }}>
                 <FileCheck2 size={17} style={{ color: 'var(--color-gold)' }}/> Resolution Report (PDF)
               </h3>
+              {blocker.resolutionAmount != null && (
+                <div style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  padding: '.6rem .85rem', marginBottom: '.75rem', borderRadius: 'var(--radius-sm)',
+                  background: 'var(--color-gold-soft)', border: '1px solid rgba(197,160,89,0.4)',
+                  fontSize: '.86rem',
+                }}>
+                  <span style={{ color: 'var(--color-text-muted)', fontWeight: 600 }}>Resolution Cost</span>
+                  <span style={{ color: 'var(--color-text)', fontWeight: 800 }}>
+                    ₹{Number(blocker.resolutionAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
               <AttachmentList blockerId={id} refreshKey={mediaVersion} purposeFilter="RESOLUTION" emptyText="No resolution report uploaded yet"/>
             </div>
           )}
@@ -210,6 +223,14 @@ export default function BlockerDetail() {
               { label:'Start Date',  value: formatDate(blocker.startDate) },
               { label:'Duration',    value: blocker.durationDays ? `${blocker.durationDays} days` : '—' },
               { label:'Reported by', value: blocker.reportedBy?.fullName },
+              ...(blocker.responsibleOwner ? [{
+                label:'Sent To',
+                value: `${blocker.responsibleOwner.fullName} (${blocker.responsibleOwner.role === 'SUPPORT_AGENT' ? 'Support Agent' : blocker.responsibleOwner.role})`,
+              }] : []),
+              ...(blocker.resolutionAmount != null ? [{
+                label:'Resolution Cost',
+                value: `₹${Number(blocker.resolutionAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+              }] : []),
               { label:'Created',     value: formatDateTime(blocker.createdAt) },
             ].map(({ label, value }) => (
               <div key={label} style={{ display:'flex', justifyContent:'space-between', fontSize:'.82rem', marginBottom:'.55rem', gap:'.5rem' }}>

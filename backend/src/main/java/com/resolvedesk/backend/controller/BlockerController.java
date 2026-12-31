@@ -50,15 +50,29 @@ public class BlockerController {
     @PatchMapping("/{id}/status")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('MANAGER','SUPPORT_AGENT')")
     public ResponseEntity<BlockerImpact> updateStatus(@PathVariable UUID id,
-                                                       @RequestBody Map<String, String> body) {
+                                                       @RequestBody Map<String, Object> body) {
         BlockerStatus status;
         try {
-            status = BlockerStatus.valueOf(body.get("status"));
+            status = BlockerStatus.valueOf(String.valueOf(body.get("status")));
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new com.resolvedesk.backend.exception.BadRequestException(
                     "Invalid blocker status. Allowed: ACTIVE, MITIGATED, RESOLVED, ESCALATED");
         }
-        return ResponseEntity.ok(blockerService.updateStatus(id, status, CurrentUser.get()));
+        java.math.BigDecimal resolutionAmount = null;
+        Object rawAmt = body.get("resolutionAmount");
+        if (rawAmt != null && !rawAmt.toString().isBlank()) {
+            try {
+                resolutionAmount = new java.math.BigDecimal(rawAmt.toString().trim());
+            } catch (NumberFormatException ex) {
+                throw new com.resolvedesk.backend.exception.BadRequestException(
+                        "Invalid resolution amount");
+            }
+            if (resolutionAmount.compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new com.resolvedesk.backend.exception.BadRequestException(
+                        "Resolution amount cannot be negative");
+            }
+        }
+        return ResponseEntity.ok(blockerService.updateStatus(id, status, CurrentUser.get(), resolutionAmount));
     }
 
     @GetMapping("/impact-analysis")
